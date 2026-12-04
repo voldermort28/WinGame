@@ -13,7 +13,7 @@ env:
 jobs:
   build-and-test:
     name: Test, Clippy & Build macOS (.app / .dmg)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
