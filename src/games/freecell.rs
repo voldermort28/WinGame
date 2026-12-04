@@ -41,7 +41,7 @@ pub struct FreeCellGame {
 
 impl FreeCellGame {
     pub fn new(deal_number: u32, is_daily: bool) -> Self {
-        let deal = if deal_number == 0 { 1 } else { deal_number };
+        let deal = deal_number.max(1);
         Self {
             deal_number: deal,
             is_daily,

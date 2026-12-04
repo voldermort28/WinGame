@@ -402,7 +402,7 @@ impl SpiderCanvasProgram {
                 lay.tableau_card_rect(&self.game, dst, self.game.tableau[dst].len() - 1)
             };
             let area = overlap_area(drag_rect, target_rect);
-            if area > 0.0 && best.map_or(true, |(_, a)| area > a) {
+            if area > 0.0 && best.is_none_or(|(_, a)| area > a) {
                 best = Some((dst, area));
             }
         }

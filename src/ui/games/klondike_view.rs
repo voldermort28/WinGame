@@ -425,7 +425,7 @@ impl KlondikeCanvasProgram {
             let target = KlondikePile::Foundation(f);
             if self.game.can_move(from, card_index, target) {
                 let area = overlap_area(drag_rect, lay.foundation_rect(f));
-                if area > 0.0 && best.map_or(true, |(_, a)| area > a) {
+                if area > 0.0 && best.is_none_or(|(_, a)| area > a) {
                     best = Some((target, area));
                 }
             }
@@ -439,7 +439,7 @@ impl KlondikeCanvasProgram {
                     lay.tableau_card_rect(&self.game, t, self.game.tableau[t].len() - 1)
                 };
                 let area = overlap_area(drag_rect, target_rect);
-                if area > 0.0 && best.map_or(true, |(_, a)| area > a) {
+                if area > 0.0 && best.is_none_or(|(_, a)| area > a) {
                     best = Some((target, area));
                 }
             }

@@ -328,7 +328,7 @@ impl KlondikeGame {
             if let Some(&card) = self.tableau[t].last() {
                 for f in 0..4 {
                     if self.can_place_on_foundation(card, f) {
-                        if best.map_or(true, |(_, _, r)| card.rank.value() < r) {
+                        if best.is_none_or(|(_, _, r)| card.rank.value() < r) {
                             best = Some((t, f, card.rank.value()));
                         }
                         break;

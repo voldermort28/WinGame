@@ -453,7 +453,7 @@ impl FreeCellCanvasProgram {
             let target = FreeCellPile::Foundation(f);
             if self.game.can_move(from, card_index, target) {
                 let area = overlap_area(drag_rect, lay.found_rect(f));
-                if area > 0.0 && best.map_or(true, |(_, a)| area > a) {
+                if area > 0.0 && best.is_none_or(|(_, a)| area > a) {
                     best = Some((target, area));
                 }
             }
@@ -462,7 +462,7 @@ impl FreeCellCanvasProgram {
             let target = FreeCellPile::FreeCell(i);
             if self.game.can_move(from, card_index, target) {
                 let area = overlap_area(drag_rect, lay.free_rect(i));
-                if area > 0.0 && best.map_or(true, |(_, a)| area > a) {
+                if area > 0.0 && best.is_none_or(|(_, a)| area > a) {
                     best = Some((target, area));
                 }
             }
@@ -476,7 +476,7 @@ impl FreeCellCanvasProgram {
                     lay.tab_card_rect(c, self.game.tableau[c].len() - 1)
                 };
                 let area = overlap_area(drag_rect, target_rect);
-                if area > 0.0 && best.map_or(true, |(_, a)| area > a) {
+                if area > 0.0 && best.is_none_or(|(_, a)| area > a) {
                     best = Some((target, area));
                 }
             }
