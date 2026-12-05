@@ -13,6 +13,17 @@
   let stageInteractionConfig = null;
   let pendingDrop = null; // { targetPileJson, toFoundation, cards: [{ key, left, top, scale, tilt, srcLeft, srcTop }] }
   const prevCardLayout = { route: null, map: new Map(), faceDown: new Map(), faceUp: new Set(), movedCount: -1 };
+  let prevSpiderSnap = null; // { completedCount, moves, cols: Array<Array<{suit,rank,x,y,w,h}>> }
+  const pendingSpiderFoundations = new Set();
+  let activeSpiderSweepCleanups = [];
+
+  function cancelActiveSpiderSweeps() {
+    while (activeSpiderSweepCleanups.length) {
+      const fn = activeSpiderSweepCleanups.pop();
+      fn();
+    }
+    pendingSpiderFoundations.clear();
+  }
 
   // Global lightweight Windows 11 Fluent Reveal pointer spotlight
   document.addEventListener("pointermove", (e) => {
@@ -42,6 +53,8 @@
       prevCardLayout.faceDown.clear();
       prevCardLayout.faceUp.clear();
       pendingDrop = null;
+      prevSpiderSnap = null;
+      cancelActiveSpiderSweeps();
       if (activeDragCleanup) activeDragCleanup();
       const cardsRoot = document.getElementById("view-cards");
       if (cardsRoot) cardsRoot.dataset.shellKey = "";
@@ -1262,10 +1275,208 @@
   }
 
   // ==========================================================================
+  // SPIDER K→A COMPLETED RUN SWEEP (Golden Shimmer Wave + 120fps Parabolic Arcs + King Burst & Sparkles!)
+  // ==========================================================================
+  function snapshotSpiderTableau(stageEl, g) {
+    if (!stageEl || !g) return null;
+    const sr = stageEl.getBoundingClientRect();
+    const cols = Array.from({ length: 10 }, () => []);
+    stageEl.querySelectorAll(".playing-card[data-ck]").forEach((el) => {
+      const colIdx = Number(el.dataset.pile);
+      if (!Number.isInteger(colIdx) || colIdx < 0 || colIdx > 9) return;
+      const parts = el.dataset.ck.split("_");
+      const pos = cardPos(el);
+      cols[colIdx].push({
+        suit: parts[0],
+        rank: Number(parts[1]),
+        index: Number(el.dataset.index),
+        x: sr.left + pos.left,
+        y: sr.top + pos.top,
+        w: parseFloat(el.style.width) || el.offsetWidth,
+        h: parseFloat(el.style.height) || el.offsetHeight,
+      });
+    });
+    cols.forEach((col) => col.sort((a, b) => a.index - b.index));
+    return {
+      completedCount: g.completed.length,
+      moves: g.moves,
+      colLengths: g.tableau.map((c) => c.length),
+      cols,
+    };
+  }
+
+  function spawnGoldenSparkles(layer, tx, ty, cardW, cardH) {
+    const cx = tx + cardW * 0.5;
+    const cy = ty + cardH * 0.5;
+    const colors = ["#FEF08A", "#FACC15", "#FDE047", "#FFFFFF", "#F59E0B"];
+    const count = 16;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
+      const startR = (cardW * 0.32) + Math.random() * 14;
+      const travel = 26 + Math.random() * 44;
+      const sx = cx + Math.cos(angle) * startR;
+      const sy = cy + Math.sin(angle) * (startR * 1.15);
+      const ex = cx + Math.cos(angle) * (startR + travel);
+      const ey = cy + Math.sin(angle) * (startR * 1.15 + travel);
+      const size = i % 2 === 0 ? (9 + Math.random() * 5) : (5 + Math.random() * 3.5);
+      const color = colors[i % colors.length];
+      const dur = 460 + Math.round(Math.random() * 200);
+      const rot = Math.round((Math.random() > 0.5 ? 1 : -1) * (80 + Math.random() * 110));
+
+      const sp = document.createElement("div");
+      sp.className = "spider-sparkle";
+      sp.style.width = `${size.toFixed(1)}px`;
+      sp.style.height = `${size.toFixed(1)}px`;
+      sp.style.setProperty("--sx", `${(sx - size / 2).toFixed(1)}px`);
+      sp.style.setProperty("--sy", `${(sy - size / 2).toFixed(1)}px`);
+      sp.style.setProperty("--ex", `${(ex - size / 2).toFixed(1)}px`);
+      sp.style.setProperty("--ey", `${(ey - size / 2).toFixed(1)}px`);
+      sp.style.setProperty("--sp-dur", `${dur}ms`);
+      sp.style.setProperty("--rot", `${rot}deg`);
+      sp.innerHTML = i % 2 === 0
+        ? `<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 1 L14.4 9.6 L23 12 L14.4 14.4 L12 23 L9.6 14.4 L1 12 L9.6 9.6 Z" fill="${color}"/></svg>`
+        : `<svg viewBox="0 0 12 12" width="100%" height="100%"><circle cx="6" cy="6" r="5" fill="${color}"/></svg>`;
+      layer.appendChild(sp);
+    }
+  }
+
+  function launchSpiderRunSweep({ slotIdx, suit, cards13, targetX, targetY, cardW, cardH, four, delayOffsetMs = 0 }) {
+    const layer = document.createElement("div");
+    layer.className = "spider-sweep-layer";
+    document.body.appendChild(layer);
+
+    let rafId = null;
+    let cleanupTimer = null;
+    let finished = false;
+    const shimmerTimers = [];
+
+    // Build all 13 cards in K (0) -> A (12) stack order
+    const items = cards13.map((c, idx) => {
+      const el = document.createElement("div");
+      el.className = "spider-sweep-card";
+      el.style.width = `${cardW}px`;
+      el.style.height = `${cardH}px`;
+      el.style.zIndex = String(10 + idx);
+      el.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0)`;
+      el.innerHTML = WinCards.cardFaceSvg({ suit, rank: c.rank }, four);
+      layer.appendChild(el);
+      const launchIdx = 12 - idx; // A (idx 12) launches FIRST (0), K (idx 0) launches LAST (12)!
+      const dir = targetX >= c.x ? 1 : -1;
+      return {
+        el,
+        x0: c.x,
+        y0: c.y,
+        cx: (c.x + targetX) * 0.5 - dir * 56,
+        cy: Math.min(c.y, targetY) - 74,
+        dir,
+        launchIdx,
+        launched: false,
+        landed: false,
+      };
+    });
+
+    const cleanup = () => {
+      if (finished) return;
+      finished = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (cleanupTimer) clearTimeout(cleanupTimer);
+      shimmerTimers.forEach(clearTimeout);
+      pendingSpiderFoundations.delete(slotIdx);
+      const realKing = document.querySelector(`.playing-card[data-sp-found='${slotIdx}']`);
+      if (realKing) realKing.style.opacity = "1";
+      layer.remove();
+      activeSpiderSweepCleanups = activeSpiderSweepCleanups.filter((fn) => fn !== cleanup);
+    };
+    activeSpiderSweepCleanups.push(cleanup);
+
+    // Phase 1: Golden shimmer wave zips rapidly up A -> K (0..110ms)
+    items.forEach((it) => {
+      const t = setTimeout(() => {
+        if (!finished) it.el.classList.add("shimmer-flash");
+      }, delayOffsetMs + it.launchIdx * 9);
+      shimmerTimers.push(t);
+    });
+
+    // Phase 2: Sequential 120fps parabolic Bézier arc flight A -> 2 -> ... -> K!
+    const flightStartBase = performance.now() + delayOffsetMs + 115;
+    const staggerMs = 36;
+    const flightDurMs = 340;
+    let kingBurstTriggered = false;
+
+    function tick(now) {
+      if (finished) return;
+      let allLanded = true;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const startMs = flightStartBase + it.launchIdx * staggerMs;
+        if (now < startMs) {
+          allLanded = false;
+          continue;
+        }
+        const u = Math.min(1, (now - startMs) / flightDurMs);
+        if (!it.launched) {
+          it.launched = true;
+          it.el.classList.remove("shimmer-flash");
+          it.el.style.zIndex = String(100 + it.launchIdx);
+        }
+        if (u < 1) {
+          allLanded = false;
+          // Smooth accelerated takeoff + velvety magnetic settle
+          const smooth = u * u * (3 - 2 * u);
+          const easeOut = 1 - (1 - u) ** 3;
+          const t = 0.42 * smooth + 0.58 * easeOut;
+          const inv = 1 - t;
+          const x = inv * inv * it.x0 + 2 * inv * t * it.cx + t * t * targetX;
+          const y = inv * inv * it.y0 + 2 * inv * t * it.cy + t * t * targetY;
+          const arc = Math.sin(Math.PI * u);
+          const scale = 1 + 0.085 * arc;
+          const rot = it.dir * 9.5 * arc;
+          it.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+        } else if (!it.landed) {
+          it.landed = true;
+          it.el.style.transform = `translate3d(${targetX.toFixed(1)}px, ${targetY.toFixed(1)}px, 0) scale(1) rotate(0deg)`;
+          // Hide earlier covered cards right after the next card lands on top
+          if (it.launchIdx > 0) {
+            const prevCard = items.find((p) => p.launchIdx === it.launchIdx - 1);
+            if (prevCard && prevCard.landed) prevCard.el.style.display = "none";
+          }
+        }
+      }
+
+      if (!allLanded) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Phase 3: King (K) just landed! Reveal real K + Golden Glow Bounce + 16 Golden Sparkles!
+      if (!kingBurstTriggered) {
+        kingBurstTriggered = true;
+        items.forEach((it) => it.el.remove());
+        pendingSpiderFoundations.delete(slotIdx);
+        const realKing = document.querySelector(`.playing-card[data-sp-found='${slotIdx}']`);
+        if (realKing) {
+          realKing.style.opacity = "1";
+          realKing.classList.add("spider-king-burst");
+          setTimeout(() => realKing.classList.remove("spider-king-burst"), 600);
+        }
+        spawnGoldenSparkles(layer, targetX, targetY, cardW, cardH);
+        cleanupTimer = setTimeout(cleanup, 660);
+      }
+    }
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // ==========================================================================
   // 2. SPIDER SOLITAIRE (Exact Match to Spider Demo!)
   // ==========================================================================
   function renderSpider() {
     const g = state.spider;
+    const dropBefore = pendingDrop;
+    const spiderBefore = prevSpiderSnap;
+    if (g.moves === 0 || (spiderBefore && g.completed.length < spiderBefore.completedCount)) {
+      cancelActiveSpiderSweeps();
+    }
     snapshotCardsBeforeRender("spider", g.moves);
     const four = state.settings.four_color_deck;
     const back = state.settings.card_back;
@@ -1364,7 +1575,79 @@
     const colSteps = g.tableau.map((col) => computeColumnSteps(col, availH, idealUpDy, idealDownDy));
 
     const hint = g.hint;
+    const stageRect = stage.getBoundingClientRect();
     let html = "";
+
+    // Detect newly completed Spider K->A runs BEFORE rendering foundations so real K waits for flying K!
+    const sweepsToLaunch = [];
+    if (
+      spiderBefore &&
+      !suppressNextFlip &&
+      g.moves > 0 &&
+      g.completed.length > spiderBefore.completedCount
+    ) {
+      const usedCols = new Set();
+      const preferredCol = dropBefore ? Number(dropBefore.targetPileJson) : -1;
+      for (let slotIdx = spiderBefore.completedCount; slotIdx < g.completed.length; slotIdx++) {
+        const suit = g.completed[slotIdx];
+        // Find which column held the King (rank 13) of this suit and shrunk by ~12-13 cards
+        let srcCol = -1;
+        const candidates = [];
+        for (let c = 0; c < 10; c++) {
+          if (usedCols.has(c)) continue;
+          const prevCol = spiderBefore.cols[c] || [];
+          const hasK = prevCol.some((card) => card.suit === suit && card.rank === 13);
+          const shrunk = (spiderBefore.colLengths[c] || 0) - g.tableau[c].length;
+          if (hasK && shrunk >= 1) {
+            candidates.push({ c, shrunk, preferred: c === preferredCol });
+          }
+        }
+        candidates.sort((a, b) => Number(b.preferred) - Number(a.preferred) || b.shrunk - a.shrunk);
+        srcCol = candidates.length ? candidates[0].c : (preferredCol >= 0 && preferredCol <= 9 ? preferredCol : 0);
+        usedCols.add(srcCol);
+
+        // Reconstruct exact 13-card K(13) -> A(1) viewport coordinates
+        const prevCol = spiderBefore.cols[srcCol] || [];
+        let kPos = -1;
+        for (let i = prevCol.length - 1; i >= 0; i--) {
+          if (prevCol[i].suit === suit && prevCol[i].rank === 13) {
+            kPos = i;
+            break;
+          }
+        }
+        const cards13 = [];
+        const baseX = kPos >= 0 ? prevCol[kPos].x : stageRect.left + colX[srcCol];
+        let lastY = kPos >= 0 ? prevCol[kPos].y : stageRect.top + tabY;
+        const colDy = Math.max(14, Math.min(26, colSteps[srcCol]?.upDy || 24));
+        const maxBottomY = stageRect.bottom - cardH - 58;
+
+        for (let offset = 0; offset < 13; offset++) {
+          const rank = 13 - offset;
+          const existing = kPos >= 0 ? prevCol[kPos + offset] : null;
+          if (existing && existing.suit === suit && existing.rank === rank) {
+            cards13.push({ rank, x: existing.x, y: existing.y });
+            lastY = existing.y;
+          } else {
+            const nextY = Math.min(maxBottomY, lastY + (offset === 0 ? 0 : colDy));
+            cards13.push({ rank, x: baseX, y: nextY });
+            lastY = nextY;
+          }
+        }
+
+        pendingSpiderFoundations.add(slotIdx);
+        sweepsToLaunch.push({
+          slotIdx,
+          suit,
+          cards13,
+          targetX: stageRect.left + colX[2 + slotIdx],
+          targetY: stageRect.top + topY,
+          cardW,
+          cardH,
+          four,
+          delayOffsetMs: (slotIdx - spiderBefore.completedCount) * 140,
+        });
+      }
+    }
 
     // Staggered Stock Deals (Top-Left — tight crisp vertical edges like Spider demo!)
     if (g.remainingDeals === 0) {
@@ -1382,10 +1665,10 @@
     // 8 Spider Foundation Slots (Top-Right aligned over columns 2..9)
     for (let i = 0; i < 8; i++) {
       const x = colX[2 + i];
+      html += `<div class="card-slot" style="left:${x}px;top:${topY}px;width:${cardW}px;height:${cardH}px">${WinCards.slotMarkSvg("Spider")}</div>`;
       if (g.completed[i]) {
-        html += `<div class="playing-card" style="left:${x}px;top:${topY}px;width:${cardW}px;height:${cardH}px;z-index:10;cursor:default">${WinCards.cardFaceSvg({ suit: g.completed[i], rank: 13 }, four)}</div>`;
-      } else {
-        html += `<div class="card-slot" style="left:${x}px;top:${topY}px;width:${cardW}px;height:${cardH}px">${WinCards.slotMarkSvg("Spider")}</div>`;
+        const hiddenForSweep = pendingSpiderFoundations.has(i);
+        html += `<div class="playing-card" data-sp-found="${i}" style="left:${x}px;top:${topY}px;width:${cardW}px;height:${cardH}px;z-index:10;cursor:default;${hiddenForSweep ? "opacity:0" : ""}">${WinCards.cardFaceSvg({ suit: g.completed[i], rank: 13 }, four)}</div>`;
       }
     }
 
@@ -1418,6 +1701,8 @@
 
     stage.innerHTML = html;
     runFlipFlight(stage, "spider", g.moves);
+    sweepsToLaunch.forEach((info) => launchSpiderRunSweep(info));
+    prevSpiderSnap = snapshotSpiderTableau(stage, g);
 
     function canSpiderDrop(fromCol, idx, toCol) {
       if (fromCol === toCol || g.won) return false;
