@@ -16,14 +16,6 @@ impl SpiderDifficulty {
             SpiderDifficulty::FourSuits => 4,
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            SpiderDifficulty::OneSuit => "1 Suit",
-            SpiderDifficulty::TwoSuits => "2 Suits",
-            SpiderDifficulty::FourSuits => "4 Suits",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,17 +1,17 @@
 # WinGame — Classic Windows Games for macOS (Windows 11 Edition)
 
-Bộ 4 game mặc định kinh điển của Windows chạy bản địa trên **macOS**, viết bằng **100% Rust** (`iced 0.13` + GPU Apple Metal), tái hiện giao diện **Windows 11 Fluent Design (WinUI 3)** cùng khu vực chơi sát bản gốc **Microsoft Minesweeper (Modern Theme)** và **Microsoft Solitaire Collection (Classic Theme)**.
+Bộ 4 game mặc định kinh điển của Windows chạy bản địa trên **macOS**, kết hợp **Rust Game Engines** (`tao` + `wry` native macOS `WKWebView`, đóng gói single-binary nhẹ ~3 MB), tái hiện giao diện bóng bẩy **Windows 11 Fluent Design (WinUI 3)** cùng khu vực chơi sát bản gốc **Microsoft Minesweeper (Modern Win11 & Classic Win95/XP)** và **Microsoft Solitaire Collection (Classic Theme)**.
 
 ## Tính năng nổi bật
 
 - **Giao diện chuẩn Windows 11 (WinUI 3 / Fluent Design):**
-  - Thanh tiêu đề cửa sổ Windows 11 (`—`, `□`, `✕`), hỗ trợ kéo thả cửa sổ & phóng to.
+  - Tích hợp mượt với thanh cửa sổ và nút **traffic lights mặc định của macOS** (đỏ / vàng / xanh) ngay trên nền kính Mica, hỗ trợ kéo cửa sổ tự nhiên.
   - Thanh điều hướng trái `NavigationView` thu gọn được với vạch pill dọc màu Accent đặc trưng.
   - **Hub Home** với Hero Banner Windows 11 Bloom, nút **Continue** chơi tiếp ván đang dở (Auto-Save), thử thách **Daily Challenge** cố định theo ngày, lưới 2×2 Game Cards và bảng thống kê cá nhân.
   - Chế độ **Light / Dark Mode** và 5 bộ **Accent Color** của Windows 11.
 - **4 tựa game kinh điển cốt lõi:**
-  1. **Minesweeper:** Khu vực chơi chuẩn **Microsoft Minesweeper Modern Blue** (ô xanh dương bóng phát sáng, nền `#252736`, cột HUD mặt cười 3D + mìn + đồng hồ bên phải), đảm bảo nước bấm đầu an toàn `3×3`, Chording, độ khó Easy / Medium / Expert / Custom.
-  2. **Solitaire (Klondike):** Bàn nỉ xanh kinh điển `#1B7238`, bài **Jumbo Top-Row**, chế độ Draw 1 & Draw 3, Undo không giới hạn, Hint, **Auto-Complete** và hiệu ứng bài nảy ăn mừng 60fps.
+  1. **Minesweeper:** Hỗ trợ chuyển qua lại trực tiếp ngay trên thanh công cụ giữa **2 giao diện**: **Modern Win11** (ô xanh dương bóng mượt phát sáng, nền `#252736`, HUD mặt cười 3D + mìn + đồng hồ bên phải) và **Classic XP** (khung xám 3D nổi cổ điển Win95/XP, đồng hồ LED đỏ 7 đoạn, nút mặt cười vuông). Đảm bảo nước bấm đầu an toàn `3×3`, Chording, độ khó Easy / Medium / Expert / Custom.
+  2. **Solitaire (Klondike):** Bàn nỉ xanh chuyển sắc mượt, bộ lá bài vẽ sắc nét (font `Segoe UI`, lá J/Q/K cổ điển, mặt sau kim cương xanh / Win11 Bloom), chế độ Draw 1 & Draw 3, Undo không giới hạn, Hint, **Auto-Complete** và hiệu ứng bài nảy ăn mừng 60fps.
   3. **Spider Solitaire:** Hỗ trợ 1 / 2 / 4 chất, chồng bài rút xếp lệch tầng ngang, 8 ô Foundation hình nhện và hiệu ứng **tự làm mờ lá bài không thể kéo chung** giống hệt bản Windows 11.
   4. **FreeCell:** 4 Free Cells + vương miện vàng + 4 Foundations, hỗ trợ số ván kinh điển Microsoft **Deal #1–32000**, kéo nhiều lá thông minh (**Supermove**) và **Safe Auto-Foundation**.
 - **Tối ưu cho macOS:**

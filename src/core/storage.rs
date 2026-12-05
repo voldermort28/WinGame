@@ -29,15 +29,6 @@ impl GameId {
         }
     }
 
-    pub fn short_name(self) -> &'static str {
-        match self {
-            GameId::Minesweeper => "Minesweeper",
-            GameId::Klondike => "Solitaire",
-            GameId::Spider => "Spider Solitaire",
-            GameId::FreeCell => "FreeCell",
-        }
-    }
-
     pub fn save_key(self) -> &'static str {
         match self {
             GameId::Minesweeper => "minesweeper",
@@ -63,17 +54,7 @@ pub enum AccentPreset {
     Amber,
 }
 
-impl AccentPreset {
-    pub const ALL: [AccentPreset; 5] = [
-        AccentPreset::WindowsBlue,
-        AccentPreset::Iris,
-        AccentPreset::Emerald,
-        AccentPreset::Coral,
-        AccentPreset::Amber,
-    ];
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TableFelt {
     ClassicGreen,
     DeepSlate,
@@ -81,45 +62,11 @@ pub enum TableFelt {
     DarkVelvet,
 }
 
-impl TableFelt {
-    pub const ALL: [TableFelt; 4] = [
-        TableFelt::ClassicGreen,
-        TableFelt::DeepSlate,
-        TableFelt::ClassicTeal,
-        TableFelt::DarkVelvet,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            TableFelt::ClassicGreen => "Classic Green",
-            TableFelt::DeepSlate => "Deep Slate",
-            TableFelt::ClassicTeal => "Classic Teal",
-            TableFelt::DarkVelvet => "Dark Velvet",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CardBackStyle {
     ClassicDiamond,
     Win11Bloom,
     CrimsonClassic,
-}
-
-impl CardBackStyle {
-    pub const ALL: [CardBackStyle; 3] = [
-        CardBackStyle::ClassicDiamond,
-        CardBackStyle::Win11Bloom,
-        CardBackStyle::CrimsonClassic,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            CardBackStyle::ClassicDiamond => "Classic Blue Diamond",
-            CardBackStyle::Win11Bloom => "Windows 11 Bloom",
-            CardBackStyle::CrimsonClassic => "Crimson Royal",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,22 +74,6 @@ pub enum MinesweeperTheme {
     ModernBlue,
     ClassicGray,
     DarkSlate,
-}
-
-impl MinesweeperTheme {
-    pub const ALL: [MinesweeperTheme; 3] = [
-        MinesweeperTheme::ModernBlue,
-        MinesweeperTheme::ClassicGray,
-        MinesweeperTheme::DarkSlate,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            MinesweeperTheme::ModernBlue => "Modern Blue (Win11)",
-            MinesweeperTheme::ClassicGray => "Classic Gray",
-            MinesweeperTheme::DarkSlate => "Dark Slate",
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -186,14 +117,6 @@ pub struct GameStats {
 }
 
 impl GameStats {
-    pub fn win_rate_percent(&self) -> u32 {
-        if self.played == 0 {
-            0
-        } else {
-            ((self.won as f64 / self.played as f64) * 100.0).round() as u32
-        }
-    }
-
     pub fn record_win(&mut self, elapsed_secs: u32, score: i32) {
         self.played += 1;
         self.won += 1;
@@ -226,6 +149,7 @@ pub struct AllStats {
 }
 
 impl AllStats {
+    #[cfg(test)]
     pub fn get(&self, game: GameId) -> GameStats {
         self.games.get(&game).cloned().unwrap_or_default()
     }
@@ -234,20 +158,9 @@ impl AllStats {
         self.games.entry(game).or_default()
     }
 
+    #[cfg(test)]
     pub fn total_wins(&self) -> u32 {
         self.games.values().map(|s| s.won).sum()
-    }
-
-    pub fn best_current_streak(&self) -> u32 {
-        self.games
-            .values()
-            .map(|s| s.current_streak)
-            .max()
-            .unwrap_or(0)
-    }
-
-    pub fn total_playtime_secs(&self) -> u64 {
-        self.games.values().map(|s| s.total_playtime_secs).sum()
     }
 
     pub fn mark_daily_completed(&mut self, date_key: &str, game: GameId) {
@@ -257,6 +170,7 @@ impl AllStats {
         }
     }
 
+    #[cfg(test)]
     pub fn is_daily_completed(&self, date_key: &str, game: GameId) -> bool {
         let token = format!("{}:{}", date_key, game.save_key());
         self.daily_completed.contains(&token)
@@ -351,30 +265,6 @@ impl Storage {
 impl Default for Storage {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-pub fn format_duration(secs: u32) -> String {
-    let mins = secs / 60;
-    let rem = secs % 60;
-    format!("{:02}:{:02}", mins, rem)
-}
-
-pub fn format_short_duration(secs: u32) -> String {
-    let mins = secs / 60;
-    let rem = secs % 60;
-    format!("{}:{:02}", mins, rem)
-}
-
-pub fn format_playtime(total_secs: u64) -> String {
-    let hours = total_secs / 3600;
-    let mins = (total_secs % 3600) / 60;
-    if hours > 0 {
-        format!("{}h {}m", hours, mins)
-    } else if mins > 0 {
-        format!("{}m {}s", mins, total_secs % 60)
-    } else {
-        format!("{}s", total_secs)
     }
 }
 

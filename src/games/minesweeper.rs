@@ -120,6 +120,7 @@ impl MinesweeperGame {
         y * self.width + x
     }
 
+    #[cfg(test)]
     pub fn cell(&self, x: usize, y: usize) -> &Cell {
         &self.cells[self.index(x, y)]
     }

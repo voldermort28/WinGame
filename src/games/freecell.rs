@@ -1,5 +1,16 @@
-use crate::core::card::{deal_ms_freecell, Card, Rank};
+use crate::core::card::{deal_ms_freecell, Card, Rank, Suit};
+use rand::rngs::StdRng;
+use rand::seq::SliceRandom;
+use rand::SeedableRng;
 use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum FreeCellDifficulty {
+    Easy,
+    #[default]
+    Medium,
+    Hard,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FreeCellPile {
@@ -27,6 +38,8 @@ struct FreeCellSnapshot {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FreeCellGame {
     pub deal_number: u32,
+    #[serde(default)]
+    pub difficulty: FreeCellDifficulty,
     pub is_daily: bool,
     pub free_cells: [Option<Card>; 4],
     pub foundations: [Vec<Card>; 4],
@@ -39,15 +52,79 @@ pub struct FreeCellGame {
     undo_stack: Vec<FreeCellSnapshot>,
 }
 
+/// Deals a deterministic 52-card FreeCell tableau tailored to the chosen difficulty:
+/// - `Easy`: High cards (10–K) placed deeper at the back, low cards (A–4) near the exposed front.
+/// - `Medium`: Official classic Microsoft FreeCell LCG deal (`deal_ms_freecell`).
+/// - `Hard`: Low cards (A–4) buried deep at the back behind high cards (10–K) at the front.
+pub fn deal_freecell_tableau(deal_number: u32, difficulty: FreeCellDifficulty) -> [Vec<Card>; 8] {
+    if difficulty == FreeCellDifficulty::Medium {
+        return deal_ms_freecell(deal_number);
+    }
+
+    let mut low = Vec::with_capacity(16);
+    let mut mid = Vec::with_capacity(20);
+    let mut high = Vec::with_capacity(16);
+    for suit in Suit::ALL {
+        for rank in Rank::ALL {
+            let card = Card::new(suit, rank, true);
+            match rank.value() {
+                1..=4 => low.push(card),
+                5..=9 => mid.push(card),
+                _ => high.push(card),
+            }
+        }
+    }
+
+    let salt: u64 = match difficulty {
+        FreeCellDifficulty::Easy => 0xE5A1_0001,
+        FreeCellDifficulty::Hard => 0xFA4D_0003,
+        FreeCellDifficulty::Medium => 0,
+    };
+    let mut rng = StdRng::seed_from_u64((deal_number as u64).wrapping_mul(2_654_435_761) ^ salt);
+    low.shuffle(&mut rng);
+    mid.shuffle(&mut rng);
+    high.shuffle(&mut rng);
+
+    let mut ordered = Vec::with_capacity(52);
+    match difficulty {
+        FreeCellDifficulty::Easy => {
+            ordered.extend(high);
+            ordered.extend(mid);
+            ordered.extend(low);
+        }
+        FreeCellDifficulty::Hard => {
+            ordered.extend(low);
+            ordered.extend(mid);
+            ordered.extend(high);
+        }
+        FreeCellDifficulty::Medium => unreachable!(),
+    }
+
+    let mut columns: [Vec<Card>; 8] = Default::default();
+    for (idx, card) in ordered.into_iter().enumerate() {
+        columns[idx % 8].push(card);
+    }
+    columns
+}
+
 impl FreeCellGame {
     pub fn new(deal_number: u32, is_daily: bool) -> Self {
+        Self::new_with_difficulty(deal_number, FreeCellDifficulty::Medium, is_daily)
+    }
+
+    pub fn new_with_difficulty(
+        deal_number: u32,
+        difficulty: FreeCellDifficulty,
+        is_daily: bool,
+    ) -> Self {
         let deal = deal_number.max(1);
         Self {
             deal_number: deal,
+            difficulty,
             is_daily,
             free_cells: [None; 4],
             foundations: Default::default(),
-            tableau: deal_ms_freecell(deal),
+            tableau: deal_freecell_tableau(deal, difficulty),
             score: 0,
             moves: 0,
             elapsed_secs: 0,
@@ -121,23 +198,6 @@ impl FreeCellGame {
             }
         }
         true
-    }
-
-    pub fn movable_cards(&self, from: FreeCellPile, card_index: usize) -> Option<Vec<Card>> {
-        match from {
-            FreeCellPile::FreeCell(i) => Some(vec![(*self.free_cells.get(i)?)?]),
-            FreeCellPile::Tableau(t) => {
-                if !self.is_valid_sequence(t, card_index) {
-                    return None;
-                }
-                let slice = &self.tableau[t][card_index..];
-                if slice.len() > self.max_supermove(false) {
-                    return None;
-                }
-                Some(slice.to_vec())
-            }
-            FreeCellPile::Foundation(_) => None,
-        }
     }
 
     pub fn can_place_on_foundation(&self, card: Card, f_idx: usize) -> bool {
@@ -483,5 +543,41 @@ mod tests {
         assert!(game.undo());
         assert_eq!(game.tableau[0].len(), 3);
         assert_eq!(game.tableau[1].len(), 1);
+    }
+
+    #[test]
+    fn three_difficulties_deal_52_unique_cards_with_distinct_rank_profiles() {
+        use std::collections::HashSet;
+        for diff in [
+            FreeCellDifficulty::Easy,
+            FreeCellDifficulty::Medium,
+            FreeCellDifficulty::Hard,
+        ] {
+            let game = FreeCellGame::new_with_difficulty(42, diff, false);
+            assert_eq!(game.difficulty, diff);
+            let all: Vec<Card> = game.tableau.iter().flatten().copied().collect();
+            assert_eq!(all.len(), 52);
+            let uniq: HashSet<(Suit, Rank)> = all.iter().map(|c| (c.suit, c.rank)).collect();
+            assert_eq!(uniq.len(), 52);
+        }
+
+        let easy = FreeCellGame::new_with_difficulty(42, FreeCellDifficulty::Easy, false);
+        let hard = FreeCellGame::new_with_difficulty(42, FreeCellDifficulty::Hard, false);
+        let easy_front_avg: f64 = easy
+            .tableau
+            .iter()
+            .map(|c| c.last().unwrap().rank.value() as f64)
+            .sum::<f64>()
+            / 8.0;
+        let hard_front_avg: f64 = hard
+            .tableau
+            .iter()
+            .map(|c| c.last().unwrap().rank.value() as f64)
+            .sum::<f64>()
+            / 8.0;
+        assert!(
+            easy_front_avg < 4.5 && hard_front_avg > 9.5,
+            "expected easy front cards ({easy_front_avg}) much lower than hard front cards ({hard_front_avg})"
+        );
     }
 }

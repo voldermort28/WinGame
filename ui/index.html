@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-accent="WindowsBlue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>WinGame</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Left WinUI 3 NavigationView Sidebar (integrates seamlessly below native macOS traffic lights) -->
+    <aside id="sidebar" class="sidebar" aria-label="Main navigation">
+      <!-- Native macOS traffic lights live in this 40px draggable top zone -->
+      <div class="sidebar-drag-zone" data-drag-window>
+        <div class="sidebar-brand">
+          <svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="9" height="9" rx="2" fill="#0078D4"/>
+            <rect x="13" y="2" width="9" height="9" rx="2" fill="#28A8EA"/>
+            <rect x="2" y="13" width="9" height="9" rx="2" fill="#1890DC"/>
+            <rect x="13" y="13" width="9" height="9" rx="2" fill="#50C8FF"/>
+          </svg>
+          <span class="brand-name">WinGame</span>
+        </div>
+      </div>
+
+      <div class="sidebar-top-actions">
+        <button id="btn-toggle-sidebar" class="nav-hamburger" type="button" title="Toggle navigation" aria-label="Toggle navigation">
+          <svg viewBox="0 0 24 24"><line x1="4" y1="6.5" x2="20" y2="6.5"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17.5" x2="20" y2="17.5"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item fluent-reveal active" data-route="hub" type="button">
+          <span class="nav-pill" aria-hidden="true"></span>
+          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3.5 10.5L12 3.5l8.5 7V20a1 1 0 0 1-1 1h-5v-6.5h-5V21h-5a1 1 0 0 1-1-1z"/></svg>
+          <span class="nav-label">Home</span>
+        </button>
+
+        <div class="nav-section-label">Games</div>
+
+        <button class="nav-item fluent-reveal" data-route="minesweeper" type="button">
+          <span class="nav-pill" aria-hidden="true"></span>
+          <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7.8" y2="7.8"/><line x1="16.2" y1="16.2" x2="18.7" y2="18.7"/><line x1="18.7" y1="5.3" x2="16.2" y2="7.8"/><line x1="7.8" y1="16.2" x2="5.3" y2="18.7"/></svg>
+          <span class="nav-label">Minesweeper</span>
+        </button>
+
+        <button class="nav-item fluent-reveal" data-route="klondike" type="button">
+          <span class="nav-pill" aria-hidden="true"></span>
+          <svg class="nav-icon" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.2"/><path d="M12 8.2c-2.1 2.2-3.1 3.4-3.1 4.6a1.9 1.9 0 0 0 3.1 1.4 1.9 1.9 0 0 0 3.1-1.4c0-1.2-1-2.4-3.1-4.6z" fill="currentColor" stroke="none"/><line x1="12" y1="14.2" x2="12" y2="16.6"/></svg>
+          <span class="nav-label">Solitaire</span>
+        </button>
+
+        <button class="nav-item fluent-reveal" data-route="spider" type="button">
+          <span class="nav-pill" aria-hidden="true"></span>
+          <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="14" r="3.4"/><circle cx="12" cy="8.6" r="2"/><path d="M9.4 11.4L4.5 9M9 14H4M9.4 16L5 19.5M14.6 11.4L19.5 9M15 14h5M14.6 16L19 19.5"/></svg>
+          <span class="nav-label">Spider Solitaire</span>
+        </button>
+
+        <button class="nav-item fluent-reveal" data-route="freecell" type="button">
+          <span class="nav-pill" aria-hidden="true"></span>
+          <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="7.5" height="7" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="7" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="6.5" rx="1.5"/></svg>
+          <span class="nav-label">FreeCell</span>
+        </button>
+
+        <div class="nav-spacer"></div>
+
+        <button class="nav-item fluent-reveal" data-route="stats" type="button">
+          <span class="nav-pill" aria-hidden="true"></span>
+          <svg class="nav-icon" viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="20"/><rect x="5.5" y="12" width="3" height="8" rx="0.8"/><rect x="10.5" y="7" width="3" height="13" rx="0.8"/><rect x="15.5" y="4" width="3" height="16" rx="0.8"/></svg>
+          <span class="nav-label">Statistics</span>
+        </button>
+
+        <button class="nav-item fluent-reveal" data-route="settings" type="button">
+          <span class="nav-pill" aria-hidden="true"></span>
+          <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="nav-label">Settings</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Right Main Stage -->
+    <div class="main-column">
+      <!-- Clean Unified Draggable Top Title Strip (Native macOS style — NO Windows min/max/close buttons!) -->
+      <header class="top-chrome" data-drag-window>
+        <div class="chrome-title" id="chrome-title" data-drag-window>WinGame</div>
+        <div class="chrome-actions">
+          <button id="btn-quick-sound" class="chrome-icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound"></button>
+          <button id="btn-quick-theme" class="chrome-icon-btn" type="button" title="Toggle Light/Dark Mode" aria-label="Toggle Light/Dark Mode"></button>
+        </div>
+      </header>
+
+      <!-- Main Elevated WinUI 3 Content Pane -->
+      <main class="content-stage">
+        <div id="infobar" class="infobar hidden" role="status">
+          <span id="infobar-text"></span>
+          <button id="infobar-close" class="infobar-close" type="button" aria-label="Dismiss">&times;</button>
+        </div>
+
+        <section id="view-hub" class="view active"></section>
+        <section id="view-minesweeper" class="view"></section>
+        <section id="view-cards" class="view"></section>
+        <section id="view-stats" class="view"></section>
+        <section id="view-settings" class="view"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Floating Drag Layer & Victory Celebration Overlay -->
+  <div id="drag-layer" class="drag-layer" aria-hidden="true"></div>
+  <canvas id="victory-canvas" class="victory-canvas hidden" aria-hidden="true"></canvas>
+
+  <script src="cards.js"></script>
+  <script src="minesweeper.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

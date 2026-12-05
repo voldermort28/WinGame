@@ -57,10 +57,10 @@ fi
 
 BUNDLE_DIR="target/bundle"
 APP_DIR="${BUNDLE_DIR}/WinGame.app"
-rm -rf "$APP_DIR"
+rm -rf "$APP_DIR" 2>/dev/null || true
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
 
-cp "$BIN_PATH" "${APP_DIR}/Contents/MacOS/WinGame"
+cp -f "$BIN_PATH" "${APP_DIR}/Contents/MacOS/WinGame"
 chmod +x "${APP_DIR}/Contents/MacOS/WinGame"
 
 # Generate a crisp Windows 11 4-pane Fluent icon (.icns) directly in Python (zero external dependencies)

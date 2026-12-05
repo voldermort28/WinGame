@@ -1,0 +1,2095 @@
+@layer base, theme, components, games, utilities;
+
+@layer theme {
+  :root {
+    color-scheme: light dark;
+
+    /* Typography — authentic Windows 11 Segoe UI Variable with crisp macOS fallback */
+    --font-ui: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    --font-card: "Segoe UI Variable", "Segoe UI", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+
+    /* Default Accent: Windows Blue */
+    --accent-light: #0067C0;
+    --accent-light-hover: #1474C9;
+    --accent-light-active: #00549E;
+    --accent-dark: #60CDFF;
+    --accent-dark-hover: #7BD6FF;
+    --accent-dark-active: #47B8EE;
+    --accent-on-dark: #071522;
+    --accent-on-light: #FFFFFF;
+
+    /* Light Mode Glossy Frosted Acrylic / Native macOS Vibrancy Tokens */
+    --mica-sidebar: linear-gradient(150deg, rgba(232, 244, 255, 0.56) 0%, rgba(243, 248, 255, 0.42) 52%, rgba(252, 254, 255, 0.36) 100%);
+    --mica-pane: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(244, 248, 255, 0.62) 100%);
+    --surface: rgba(255, 255, 255, 0.74);
+    --surface-hover: rgba(255, 255, 255, 0.88);
+    --surface-pressed: rgba(236, 242, 252, 0.82);
+    --surface-subtle: rgba(15, 23, 42, 0.055);
+    --surface-nav-active: rgba(255, 255, 255, 0.78);
+    --border: rgba(255, 255, 255, 0.64);
+    --border-strong: rgba(15, 23, 42, 0.13);
+    --pane-border: rgba(255, 255, 255, 0.78);
+    --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    --text-primary: #151922;
+    --text-secondary: #4E5768;
+    --accent: var(--accent-light);
+    --accent-hover: var(--accent-light-hover);
+    --accent-active: var(--accent-light-active);
+    --on-accent: var(--accent-on-light);
+    --shadow-card: 0 3px 10px rgba(15, 23, 42, 0.06), 0 10px 26px rgba(15, 23, 42, 0.045), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    --shadow-card-hover: 0 8px 22px rgba(15, 23, 42, 0.11), 0 16px 36px rgba(0, 103, 192, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    --shadow-nav: 0 2px 8px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    --felt-bg: radial-gradient(ellipse 75% 68% at 50% 42%, #238C47 0%, #176A34 56%, #0B3F1D 100%);
+    --felt-edge: #0B3F1D;
+    --radius-card: 11px;
+    --radius-btn: 7px;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --mica-sidebar: linear-gradient(150deg, rgba(16, 22, 36, 0.54) 0%, rgba(22, 26, 38, 0.44) 55%, rgba(18, 21, 30, 0.48) 100%);
+    --mica-pane: linear-gradient(180deg, rgba(28, 32, 44, 0.68) 0%, rgba(22, 25, 34, 0.64) 100%);
+    --surface: rgba(44, 49, 64, 0.58);
+    --surface-hover: rgba(56, 63, 82, 0.72);
+    --surface-pressed: rgba(34, 38, 50, 0.66);
+    --surface-subtle: rgba(255, 255, 255, 0.075);
+    --surface-nav-active: rgba(255, 255, 255, 0.13);
+    --border: rgba(255, 255, 255, 0.11);
+    --border-strong: rgba(255, 255, 255, 0.18);
+    --pane-border: rgba(255, 255, 255, 0.14);
+    --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    --text-primary: #F8FAFC;
+    --text-secondary: #BCC5D6;
+    --accent: var(--accent-dark);
+    --accent-hover: var(--accent-dark-hover);
+    --accent-active: var(--accent-dark-active);
+    --on-accent: var(--accent-on-dark);
+    --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    --shadow-card-hover: 0 10px 28px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+    --shadow-nav: 0 3px 10px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  :root[data-accent="Iris"] {
+    --accent-light: #635FCE; --accent-light-hover: #7370D9; --accent-light-active: #524EB8;
+    --accent-dark: #A6A4FF; --accent-dark-hover: #B9B7FF; --accent-dark-active: #8E8CEE;
+  }
+  :root[data-accent="Emerald"] {
+    --accent-light: #008359; --accent-light-hover: #0B9668; --accent-light-active: #006B48;
+    --accent-dark: #54D9A4; --accent-dark-hover: #72E4B6; --accent-dark-active: #3EC28E;
+  }
+  :root[data-accent="Coral"] {
+    --accent-light: #C93237; --accent-light-hover: #D94248; --accent-light-active: #AC252A;
+    --accent-dark: #FF8488; --accent-dark-hover: #FF9C9F; --accent-dark-active: #EB686D;
+  }
+  :root[data-accent="Amber"] {
+    --accent-light: #C65212; --accent-light-hover: #D86220; --accent-light-active: #AA420B;
+    --accent-dark: #FFB566; --accent-dark-hover: #FFC588; --accent-dark-active: #ED9D4B;
+  }
+
+  :root[data-felt="ClassicGreen"] {
+    --felt-bg: radial-gradient(ellipse 75% 68% at 50% 42%, #238C47 0%, #176A34 56%, #0B3F1D 100%);
+    --felt-edge: #0B3F1D;
+  }
+  :root[data-felt="DeepSlate"] {
+    --felt-bg: radial-gradient(ellipse 75% 68% at 50% 42%, #2E4259 0%, #1E2D3E 58%, #101A25 100%);
+    --felt-edge: #101A25;
+  }
+  :root[data-felt="ClassicTeal"] {
+    --felt-bg: radial-gradient(ellipse 75% 68% at 50% 42%, #197F85 0%, #0E585D 58%, #063135 100%);
+    --felt-edge: #063135;
+  }
+  :root[data-felt="DarkVelvet"] {
+    --felt-bg: radial-gradient(ellipse 75% 68% at 50% 42%, #3D2D56 0%, #261B38 58%, #140E1F 100%);
+    --felt-edge: #140E1F;
+  }
+}
+
+@layer base {
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    color: var(--text-primary);
+    background: transparent;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  button, input {
+    font-family: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    background: transparent;
+  }
+
+  button:disabled {
+    opacity: 0.42;
+    cursor: default;
+  }
+
+  /* Sleek thin scrollbars across both Chromium & WKWebView */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(128, 138, 155, 0.35) transparent;
+  }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(128, 138, 155, 0.35);
+    border-radius: 99px;
+  }
+  ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer components {
+  .app-shell {
+    position: relative;
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+    background: var(--mica-sidebar);
+    box-shadow: inset 0 1px 0 var(--pane-border);
+  }
+
+  /* Glossy crystal glass specular sheen over the translucent outer shell */
+  .app-shell::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 60% 42% at 14% 0%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 68%),
+      radial-gradient(ellipse 46% 36% at 88% 0%, rgba(96, 205, 255, 0.16) 0%, rgba(96, 205, 255, 0) 65%);
+    z-index: 0;
+  }
+
+  :root[data-theme="dark"] .app-shell::before {
+    background:
+      radial-gradient(ellipse 60% 42% at 14% 0%, rgba(120, 200, 255, 0.12) 0%, rgba(255, 255, 255, 0) 68%),
+      radial-gradient(ellipse 46% 36% at 88% 0%, rgba(96, 205, 255, 0.08) 0%, rgba(96, 205, 255, 0) 65%);
+  }
+
+  /* ---- Left WinUI 3 Sidebar (Translucent Native macOS Glass + Specular Highlights) ---- */
+  .sidebar {
+    position: relative;
+    z-index: 2;
+    width: 224px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0 8px 12px;
+    box-sizing: border-box;
+    transition: width 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  .sidebar.collapsed {
+    width: 68px;
+  }
+
+  .sidebar-drag-zone {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    /* Room on left for native macOS red/yellow/green traffic lights */
+    padding-left: 76px;
+    padding-right: 6px;
+    flex-shrink: 0;
+  }
+
+  .sidebar.collapsed .sidebar-drag-zone {
+    padding-left: 0;
+    justify-content: center;
+  }
+
+  .sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0.92;
+  }
+
+  .sidebar.collapsed .sidebar-brand {
+    display: none;
+  }
+
+  .brand-logo {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  .sidebar-top-actions {
+    padding: 4px 2px 8px;
+    display: flex;
+    align-items: center;
+  }
+
+  .nav-hamburger {
+    width: 38px;
+    height: 34px;
+    border-radius: var(--radius-btn);
+    display: grid;
+    place-items: center;
+    color: var(--text-primary);
+    transition: background 140ms ease;
+  }
+
+  .nav-hamburger:hover {
+    background: var(--surface-subtle);
+  }
+
+  .nav-hamburger svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .nav-section-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 12px 14px 4px;
+    letter-spacing: 0.01em;
+  }
+
+  .sidebar.collapsed .nav-section-label {
+    visibility: hidden;
+    height: 10px;
+    padding: 0;
+  }
+
+  .nav-spacer {
+    flex: 1;
+  }
+
+  .nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 7px;
+    font-size: 13.5px;
+    font-weight: 450;
+    color: var(--text-primary);
+    border: 1px solid transparent;
+    transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .nav-item:hover:not(.active) {
+    background: var(--surface-subtle);
+  }
+
+  .nav-item.active {
+    background: var(--surface-nav-active);
+    border-color: var(--pane-border);
+    box-shadow: var(--shadow-nav);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    font-weight: 600;
+  }
+
+  .nav-pill {
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    transform: translateY(-50%) scaleY(0);
+    width: 3.4px;
+    height: 18px;
+    border-radius: 99px;
+    background: var(--accent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+    transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+
+  .nav-item.active .nav-pill {
+    transform: translateY(-50%) scaleY(1);
+  }
+
+  .nav-icon {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.88;
+  }
+
+  .nav-item.active .nav-icon {
+    color: var(--accent);
+    opacity: 1;
+  }
+
+  .sidebar.collapsed .nav-label {
+    display: none;
+  }
+
+  .sidebar.collapsed .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* ---- Right Column & Clean macOS-Integrated Glossy Top Chrome ---- */
+  .main-column {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .top-chrome {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px 0 8px;
+    flex-shrink: 0;
+  }
+
+  .chrome-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: -0.005em;
+  }
+
+  .chrome-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .chrome-icon-btn {
+    width: 32px;
+    height: 28px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    color: var(--text-secondary);
+    transition: background 130ms ease, color 130ms ease;
+  }
+
+  .chrome-icon-btn:hover {
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+  }
+
+  .chrome-icon-btn svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ---- Main Content Stage (Elevated Translucent Frosted Glass Pane) ---- */
+  .content-stage {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--mica-pane);
+    backdrop-filter: blur(26px) saturate(165%);
+    -webkit-backdrop-filter: blur(26px) saturate(165%);
+    border-top-left-radius: 14px;
+    border-top: 1px solid var(--pane-border);
+    border-left: 1px solid var(--pane-border);
+    box-shadow: -2px -2px 24px rgba(15, 23, 42, 0.06), var(--glass-specular);
+    overflow: hidden;
+  }
+
+  .view {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .view.active {
+    display: flex;
+    flex-direction: column;
+    animation: viewEnter 190ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  @keyframes viewEnter {
+    from { opacity: 0.65; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---- Interactive Windows 11 Fluent Reveal Spotlight (tracks cursor cleanly!) ---- */
+  .fluent-reveal {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .fluent-reveal::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0;
+    background: radial-gradient(
+      260px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.42) 0%,
+      rgba(125, 211, 252, 0.14) 38%,
+      transparent 72%
+    );
+    transition: opacity 220ms ease;
+  }
+
+  :root[data-theme="dark"] .fluent-reveal::after {
+    background: radial-gradient(
+      260px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.13) 0%,
+      rgba(96, 205, 255, 0.08) 40%,
+      transparent 72%
+    );
+  }
+
+  .fluent-reveal:hover::after {
+    opacity: 1;
+  }
+
+  /* ---- Win11 InfoBar ---- */
+  .infobar {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 14px 9px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    background: rgba(236, 245, 255, 0.94);
+    border: 1px solid rgba(0, 103, 192, 0.35);
+    color: #0F2744;
+    backdrop-filter: blur(18px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  }
+
+  :root[data-theme="dark"] .infobar {
+    background: rgba(25, 48, 72, 0.94);
+    border-color: rgba(96, 205, 255, 0.42);
+    color: #F0F9FF;
+  }
+
+  .infobar.error {
+    background: rgba(253, 232, 234, 0.95);
+    border-color: rgba(196, 43, 28, 0.45);
+    color: #5C1116;
+  }
+
+  :root[data-theme="dark"] .infobar.error {
+    background: rgba(74, 26, 30, 0.95);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #FEE2E2;
+  }
+
+  .infobar.hidden {
+    display: none;
+  }
+
+  .infobar-close {
+    font-size: 17px;
+    line-height: 1;
+    padding: 0 4px;
+    opacity: 0.72;
+  }
+
+  .infobar-close:hover {
+    opacity: 1;
+  }
+
+  /* ---- Glossy Fluent Acrylic Buttons ---- */
+  .btn-accent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 18px;
+    border-radius: var(--radius-btn);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 84%, white) 0%, var(--accent) 52%, var(--accent-active) 100%);
+    color: var(--on-accent);
+    font-size: 13.5px;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    transition: filter 130ms ease, transform 100ms ease, box-shadow 130ms ease;
+  }
+
+  .btn-accent:hover:not(:disabled) {
+    filter: brightness(1.07);
+    box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 44%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  .btn-accent:active:not(:disabled) {
+    filter: brightness(0.96);
+    transform: scale(0.98);
+  }
+
+  .btn-standard {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: var(--radius-btn);
+    background: var(--surface);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), var(--glass-specular);
+    transition: background 130ms ease, border-color 130ms ease;
+  }
+
+  .btn-standard:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+
+  .btn-acrylic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 18px;
+    border-radius: var(--radius-btn);
+    background: rgba(255, 255, 255, 0.26);
+    color: #FFFFFF;
+    font-size: 13.5px;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.44);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: 0 2px 10px rgba(0, 20, 60, 0.16);
+    transition: background 140ms ease, transform 100ms ease;
+  }
+
+  .btn-acrylic:hover {
+    background: rgba(255, 255, 255, 0.36);
+  }
+
+  /* ---- Hub Home (Pixel-accurate to demo_hub_win11_light!) ---- */
+  .hub-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 26px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .hero-banner {
+    position: relative;
+    min-height: 192px;
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px 28px;
+    background:
+      linear-gradient(180deg, rgba(6, 22, 54, 0.22) 0%, rgba(6, 22, 54, 0.34) 100%),
+      url("assets/bloom_hero.jpg") center / cover no-repeat;
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    box-shadow:
+      0 12px 32px rgba(0, 60, 140, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  /* Subtle glossy liquid-glass diagonal sheen across the Bloom Hero Banner */
+  .hero-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.20) 0%,
+      rgba(255, 255, 255, 0.05) 32%,
+      transparent 54%,
+      rgba(120, 220, 255, 0.12) 100%
+    );
+  }
+
+  .hero-banner > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .hero-title {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+    text-shadow: 0 2px 14px rgba(0, 20, 60, 0.42);
+  }
+
+  .hero-subtitle {
+    margin: 6px 0 18px;
+    font-size: 14.5px;
+    font-weight: 450;
+    color: rgba(255, 255, 255, 0.94);
+    text-shadow: 0 1px 8px rgba(0, 20, 60, 0.36);
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .hub-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .game-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 18px 20px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card);
+    transition: transform 170ms cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 170ms ease, border-color 170ms ease, background 170ms ease;
+  }
+
+  .game-card:hover {
+    transform: translateY(-2px);
+    background: var(--surface-hover);
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--border-strong);
+  }
+
+  .game-card-art {
+    width: 118px;
+    height: 102px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    transition: transform 240ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  }
+
+  .game-card:hover .game-card-art {
+    transform: scale(1.045) translateY(-1px);
+  }
+
+  .hub-fan-card {
+    transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  }
+  .game-card:hover .hub-fan-left { transform: rotate(-15deg) translateX(-3px) !important; }
+  .game-card:hover .hub-fan-mid { transform: rotate(-2deg) translateY(-3px) !important; }
+  .game-card:hover .hub-fan-right { transform: rotate(13deg) translateX(3px) !important; }
+
+  .game-card-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .game-card-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
+
+  .game-card-meta {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+  }
+
+  .game-card-buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .game-card-buttons .btn-accent {
+    min-width: 112px;
+  }
+
+  .quick-stats-heading {
+    margin: 4px 0 0;
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  .quick-stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .stat-tile {
+    padding: 14px 18px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card);
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+
+  .stat-tile strong {
+    color: var(--text-primary);
+    font-weight: 650;
+    margin-left: 4px;
+  }
+
+  /* ---- Statistics & Settings Pages ---- */
+  .page-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .page-header h1 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .page-header p {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .kpi-card {
+    padding: 16px 18px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  [data-theme="dark"] .kpi-card,
+  [data-theme="dark"] .stat-detail-card,
+  [data-theme="dark"] .setting-row {
+    box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+
+  .kpi-label {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+  .kpi-value {
+    margin-top: 4px;
+    font-size: 24px;
+    font-weight: 650;
+  }
+
+  .stat-detail-card {
+    padding: 18px 20px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .stat-detail-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .stat-detail-head h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+  }
+
+  .progress-track {
+    height: 6px;
+    border-radius: 99px;
+    background: var(--surface-subtle);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--accent);
+    transition: width 280ms ease;
+  }
+
+  .metric-kv {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .metric-kv strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .settings-section-title {
+    margin: 8px 0 -6px 2px;
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 14px 18px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  .setting-info h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .setting-info p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+  .choice-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .choice-pill {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 130ms ease;
+  }
+
+  .choice-pill:hover:not(.active) {
+    background: var(--surface-hover);
+  }
+
+  .choice-pill.active {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: transparent;
+    font-weight: 600;
+  }
+
+  .swatch-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 99px;
+    border: 2px solid transparent;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform 130ms ease;
+  }
+
+  .swatch-dot:hover { transform: scale(1.1); }
+  .swatch-dot.active {
+    outline: 2.5px solid var(--text-primary);
+    outline-offset: 2px;
+  }
+
+  .felt-chip {
+    width: 13px;
+    height: 13px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+  }
+
+  /* WinUI 3 Toggle Switch */
+  .win-toggle {
+    position: relative;
+    width: 44px;
+    height: 22px;
+    border-radius: 99px;
+    background: var(--surface-subtle);
+    border: 1.5px solid var(--border-strong);
+    transition: background 160ms ease, border-color 160ms ease;
+  }
+
+  .win-toggle::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 99px;
+    background: var(--text-secondary);
+    transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2), background 160ms ease;
+  }
+
+  .win-toggle.on {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .win-toggle.on::after {
+    transform: translateX(21px);
+    background: var(--on-accent);
+  }
+}
+
+@layer games {
+  /* ==========================================================================
+     MINESWEEPER — BOTH MODERN (WIN11) AND CLASSIC (WIN95/XP)
+     ========================================================================== */
+  .mine-shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #1B1C22;
+  }
+
+  .mine-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 16px;
+    background: #1D1F2A;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+
+  .mine-toolbar.classic-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mine-toolbar.classic-bar .mine-segmented {
+    background: var(--surface-subtle);
+    border-color: var(--border);
+  }
+
+  .mine-toolbar.classic-bar .mine-pill {
+    color: var(--text-primary);
+    background: var(--surface);
+    border-color: var(--border-strong);
+  }
+
+  .mine-toolbar.classic-bar .mine-pill:hover:not(.active) {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  .mine-toolbar.classic-bar .mine-pill.active {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: transparent;
+  }
+
+  .mine-btn-ico {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .mine-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mine-segmented {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 7px;
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    gap: 2px;
+  }
+
+  .mine-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #DCE3EE;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: background 130ms ease, color 130ms ease;
+  }
+
+  .mine-pill:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+  }
+
+  .mine-pill.active {
+    background: #47A3F3;
+    color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.22);
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(71, 163, 243, 0.35);
+  }
+
+  .mine-custom-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    background: #232635;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    color: #CBD5E1;
+    font-size: 12.5px;
+  }
+
+  .mine-custom-bar input {
+    width: 60px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(0, 0, 0, 0.35);
+    color: #FFFFFF;
+    font-size: 13px;
+  }
+
+  /* ---- Mode 1: Authentic Microsoft Minesweeper Modern Blue ---- */
+  .mine-modern-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  .mine-modern-stage {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: radial-gradient(ellipse at 50% 45%, #2B2E40 0%, #232534 100%);
+  }
+
+  .mine-modern-stage.dark-slate {
+    background: radial-gradient(ellipse at 50% 45%, #222630 0%, #191C24 100%);
+  }
+
+  .mine-modern-frame {
+    padding: 6px;
+    border-radius: 8px;
+    background: #171924;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .mine-modern-grid {
+    display: grid;
+    gap: 2.5px;
+  }
+
+  /* EXACT Microsoft Minesweeper Modern Blue glossy pillow tile — ZERO bullseye circles! */
+  .mine-tile-modern {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 800;
+    transition: filter 90ms ease, transform 70ms ease;
+    background:
+      radial-gradient(ellipse 72% 66% at 50% 44%, #ADE7FF 0%, #6AC0FC 48%, #4194EB 84%, #2C73CF 100%);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.72),
+      inset 1.5px 0 1.5px rgba(215, 245, 255, 0.35),
+      inset 0 -2px 3px rgba(13, 52, 118, 0.48),
+      inset -1.5px 0 2px rgba(18, 62, 134, 0.32),
+      0 1px 2px rgba(0, 0, 0, 0.42);
+    border: 1px solid #1E4E99;
+  }
+
+  .mine-modern-stage.dark-slate .mine-tile-modern {
+    background: linear-gradient(180deg, #3E4A5E 0%, #2D3647 100%);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+
+  .mine-tile-modern:hover:not(.revealed) {
+    filter: brightness(1.13) saturate(1.06);
+    border-color: #9EE4FF;
+    z-index: 2;
+  }
+
+  .mine-tile-modern:active:not(.revealed) {
+    transform: scale(0.95);
+  }
+
+  .mine-tile-modern.revealed {
+    background: linear-gradient(180deg, #E2E7F0 0%, #D5DCE7 100%);
+    border: 1px solid rgba(30, 41, 59, 0.14);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.10);
+    cursor: default;
+  }
+
+  .mine-tile-modern.just-revealed {
+    animation: tileRevealPop 150ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  @keyframes tileRevealPop {
+    from { transform: scale(0.86); opacity: 0.72; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+
+  .mine-tile-modern.flagged svg,
+  .mine-tile-classic.flagged svg {
+    animation: flagDropIn 160ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
+  }
+
+  @keyframes flagDropIn {
+    from { transform: translateY(-4px) scale(0.76); opacity: 0.6; }
+    to   { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  .mine-modern-stage.dark-slate .mine-tile-modern.revealed {
+    background: #1F242E;
+    border-color: rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  .mine-tile-modern.exploded {
+    background: linear-gradient(180deg, #EF4444 0%, #DC2626 100%);
+    border-color: #991B1B;
+  }
+
+  /* Modern Minesweeper Classic Number Colors */
+  .mnum-1 { color: #195CD6; }
+  .mnum-2 { color: #198739; }
+  .mnum-3 { color: #D92626; }
+  .mnum-4 { color: #5D2BB0; }
+  .mnum-5 { color: #991B1B; }
+  .mnum-6 { color: #0E7490; }
+  .mnum-7 { color: #18181B; }
+  .mnum-8 { color: #525C6A; }
+
+  .mine-modern-stage.dark-slate .mnum-1 { color: #60CDFF; }
+  .mine-modern-stage.dark-slate .mnum-2 { color: #4ADE80; }
+  .mine-modern-stage.dark-slate .mnum-3 { color: #F87171; }
+  .mine-modern-stage.dark-slate .mnum-4 { color: #C084FC; }
+  .mine-modern-stage.dark-slate .mnum-5 { color: #FB923C; }
+  .mine-modern-stage.dark-slate .mnum-6 { color: #2DD4BF; }
+  .mine-modern-stage.dark-slate .mnum-7 { color: #E2E8F0; }
+  .mine-modern-stage.dark-slate .mnum-8 { color: #94A3B8; }
+
+  /* Right HUD Sidebar (#1B1C22 — matches user's Microsoft Minesweeper screenshot!) */
+  .mine-modern-hud {
+    width: 230px;
+    flex-shrink: 0;
+    background: #1A1B21;
+    border-left: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 46px 18px 20px;
+    gap: 18px;
+    color: #FFFFFF;
+  }
+
+  .modern-smiley-btn {
+    width: 96px;
+    height: 96px;
+    border-radius: 99px;
+    padding: 0;
+    transition: transform 120ms ease;
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+  }
+
+  .modern-smiley-btn:hover { transform: scale(1.05); }
+  .modern-smiley-btn:active { transform: scale(0.95); }
+
+  .modern-hud-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 30px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .modern-hud-stat svg {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .mine-result-card {
+    margin-top: 12px;
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mine-result-card.won { border-color: rgba(74, 222, 128, 0.5); }
+  .mine-result-card.lost { border-color: rgba(248, 113, 113, 0.5); }
+
+  .mine-hud-tips {
+    margin-top: auto;
+    text-align: center;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #8892A6;
+  }
+
+  /* ---- Mode 2: AUTHENTIC CLASSIC WINDOWS 95 / 98 / XP MINESWEEPER CABINET ---- */
+  .mine-classic-stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: var(--mica-pane);
+  }
+
+  .classic-cabinet {
+    background: #C0C0C0;
+    padding: 10px;
+    border-top: 3px solid #FFFFFF;
+    border-left: 3px solid #FFFFFF;
+    border-right: 3px solid #808080;
+    border-bottom: 3px solid #808080;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(0, 0, 0, 0.22);
+    display: inline-flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .classic-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: #C0C0C0;
+    border-top: 3px solid #808080;
+    border-left: 3px solid #808080;
+    border-right: 3px solid #FFFFFF;
+    border-bottom: 3px solid #FFFFFF;
+  }
+
+  .classic-led-box {
+    background: #000000;
+    padding: 4px 5px;
+    border-top: 2px solid #808080;
+    border-left: 2px solid #808080;
+    border-right: 2px solid #FFFFFF;
+    border-bottom: 2px solid #FFFFFF;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .classic-smiley-btn {
+    width: 38px;
+    height: 38px;
+    background: #C0C0C0;
+    border-top: 3px solid #FFFFFF;
+    border-left: 3px solid #FFFFFF;
+    border-right: 3px solid #808080;
+    border-bottom: 3px solid #808080;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  .classic-smiley-btn:active {
+    border-top: 2px solid #808080;
+    border-left: 2px solid #808080;
+    border-right: 2px solid #FFFFFF;
+    border-bottom: 2px solid #FFFFFF;
+  }
+
+  .classic-grid-well {
+    border-top: 3px solid #808080;
+    border-left: 3px solid #808080;
+    border-right: 3px solid #FFFFFF;
+    border-bottom: 3px solid #FFFFFF;
+    background: #808080;
+  }
+
+  .classic-grid {
+    display: grid;
+    gap: 0;
+  }
+
+  .mine-tile-classic {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    background: #C0C0C0;
+    border-top: 3px solid #FFFFFF;
+    border-left: 3px solid #FFFFFF;
+    border-right: 3px solid #808080;
+    border-bottom: 3px solid #808080;
+    border-radius: 0;
+    font-family: "Arial Black", "Segoe UI", Arial, sans-serif;
+    font-weight: 900;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .mine-tile-classic:active:not(.revealed):not(.flagged) {
+    border: 1px solid #808080;
+  }
+
+  .mine-tile-classic.revealed {
+    border: none;
+    border-top: 1px solid #808080;
+    border-left: 1px solid #808080;
+    background: #C0C0C0;
+    cursor: default;
+  }
+
+  .mine-tile-classic.exploded {
+    background: #FF0000;
+  }
+
+  .cnum-1 { color: #0000FF; }
+  .cnum-2 { color: #008000; }
+  .cnum-3 { color: #FF0000; }
+  .cnum-4 { color: #000080; }
+  .cnum-5 { color: #800000; }
+  .cnum-6 { color: #008080; }
+  .cnum-7 { color: #000000; }
+  .cnum-8 { color: #808080; }
+
+  /* ==========================================================================
+     CARD GAMES (KLONDIKE, SPIDER, FREECELL) — PIXEL-FAITHFUL TO DEMOS
+     ========================================================================== */
+  .card-game-shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--felt-bg);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Subtle woven green baize felt grain + warm casino spotlight + crisp corner vignette */
+  .card-game-shell::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(ellipse 68% 54% at 50% 34%, rgba(120, 255, 165, 0.08) 0%, transparent 66%),
+      radial-gradient(ellipse 100% 95% at 50% 50%, transparent 56%, rgba(2, 18, 8, 0.34) 100%),
+      radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+    background-size: 100% 100%, 100% 100%, 6px 6px;
+  }
+
+  .felt-top-hud {
+    position: relative;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 11px 22px 10px;
+    background: linear-gradient(180deg, rgba(4, 24, 11, 0.44) 0%, rgba(4, 24, 11, 0.14) 76%, rgba(4, 24, 11, 0) 100%);
+    color: #FFFFFF;
+    flex-shrink: 0;
+  }
+
+  .felt-hud-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+
+  .felt-hud-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  /* Unified frosted pill selector (Klondike "Draw 1 | Draw 3", Spider "2 SUITS", FreeCell "DEAL #11982") */
+  .felt-pill-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 6px;
+    border-radius: 7px;
+    background: rgba(6, 36, 17, 0.50);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    gap: 2px;
+  }
+
+  .felt-pill-seg {
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.68);
+    transition: color 130ms ease, background 130ms ease;
+  }
+
+  .felt-pill-seg:hover {
+    color: #FFFFFF;
+  }
+
+  .felt-pill-seg.active {
+    color: #FFFFFF;
+    font-weight: 650;
+    background: rgba(255, 255, 255, 0.13);
+  }
+
+  .felt-pill-sep {
+    color: rgba(255, 255, 255, 0.34);
+    font-size: 13px;
+    padding: 0 2px;
+    pointer-events: none;
+  }
+
+  .felt-mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 15px;
+    border-radius: 7px;
+    background: rgba(6, 36, 17, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    transition: background 130ms ease;
+  }
+
+  .felt-mode-pill:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  .felt-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 200;
+    min-width: 152px;
+    padding: 5px;
+    border-radius: 9px;
+    background: rgba(10, 34, 20, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .felt-popover-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 11px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.88);
+    text-align: left;
+  }
+
+  .felt-popover-item:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+  }
+
+  .felt-popover-item.active {
+    background: rgba(56, 189, 248, 0.24);
+    color: #7DD3FC;
+    font-weight: 650;
+  }
+
+  .felt-metrics {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 38px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .felt-metric {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .felt-metric span {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: rgba(255, 255, 255, 0.86);
+  }
+
+  .felt-metric strong {
+    font-size: 16.5px;
+    font-weight: 650;
+    color: #FFFFFF;
+  }
+
+  .felt-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 17px;
+    border-radius: 7px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.94);
+    background: rgba(6, 36, 17, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    transition: background 120ms ease, transform 90ms ease, border-color 120ms ease;
+  }
+
+  .felt-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .felt-btn:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
+  /* Glossy Windows 11 Cyan-Blue Auto-Complete button (matches Klondike demo!) */
+  .felt-btn.autocomplete {
+    background: linear-gradient(180deg, #54C4FF 0%, #249CE8 100%);
+    color: #062138;
+    font-weight: 650;
+    padding: 9px 22px;
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    box-shadow: 0 4px 16px rgba(30, 152, 232, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.50);
+  }
+
+  .felt-btn.autocomplete:hover:not(:disabled) {
+    background: linear-gradient(180deg, #6FD0FF 0%, #31A8F2 100%);
+    box-shadow: 0 6px 20px rgba(36, 156, 232, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.60);
+  }
+
+  .felt-btn svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .felt-deal-picker {
+    position: relative;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px 18px;
+    background: rgba(4, 24, 12, 0.64);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(12px);
+    color: #FFFFFF;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .felt-deal-picker input {
+    width: 96px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(0, 0, 0, 0.38);
+    color: #FFFFFF;
+    font-size: 13px;
+  }
+
+  .felt-stage {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    z-index: 10;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  /* ---- Unified Centered Bottom Dock Flush Against Bottom Edge (Matches FreeCell Demo!) ---- */
+  .felt-floating-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 500;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .felt-floating-bottom > * {
+    pointer-events: auto;
+  }
+
+  .card-bottom-dock {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px 6px;
+    gap: 6px;
+    border-radius: 10px 10px 0 0;
+    background: rgba(5, 34, 16, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: none;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 -2px 18px rgba(0, 0, 0, 0.24);
+  }
+
+  .dock-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 120ms ease, color 120ms ease, transform 90ms ease;
+  }
+
+  .dock-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+  }
+
+  .dock-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .dock-btn.active {
+    background: rgba(56, 189, 248, 0.24);
+    color: #BAE6FD;
+  }
+
+  .dock-btn.autocomplete {
+    background: linear-gradient(180deg, #54C4FF 0%, #249CE8 100%);
+    color: #062138;
+    font-weight: 650;
+    padding: 7px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    box-shadow: 0 2px 12px rgba(30, 152, 232, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.48);
+    margin-left: 4px;
+  }
+
+  .dock-btn.autocomplete:hover:not(:disabled) {
+    background: linear-gradient(180deg, #6FD0FF 0%, #31A8F2 100%);
+    color: #062138;
+  }
+
+  .dock-btn svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ---- Card Slot & Playing Card DOM Elements (Strict Z-Index — ZERO Bleed-Through!) ---- */
+  .card-slot {
+    position: absolute;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.095);
+    border: 1.5px solid rgba(255, 255, 255, 0.34);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.12);
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+  }
+
+  .card-slot.hint-target,
+  .card-slot.drop-hover {
+    border-color: #7CE0FF;
+    background: rgba(96, 205, 255, 0.22);
+    box-shadow: 0 0 0 2.5px rgba(96, 205, 255, 0.55);
+  }
+
+  .card-slot-mark {
+    width: 52%;
+    height: 52%;
+    opacity: 0.30;
+    pointer-events: none;
+  }
+
+  .card-slot-mark.spider-mark {
+    width: 58%;
+    height: 58%;
+    opacity: 0.26;
+  }
+
+  .playing-card {
+    position: absolute;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #FFFFFF;
+    box-shadow:
+      0 2px 7px rgba(0, 0, 0, 0.30),
+      0 0 0 1px rgba(15, 23, 42, 0.15);
+    box-sizing: border-box;
+    cursor: pointer;
+    will-change: transform;
+    transition: box-shadow 150ms ease, filter 150ms ease;
+  }
+
+  /* Delicate glossy paper reflection along upper face of every playing card */
+  .playing-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(255, 255, 255, 0.04) 34%,
+      rgba(0, 0, 0, 0) 56%,
+      rgba(15, 23, 42, 0.03) 100%
+    );
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .playing-card[data-movable="1"]:hover:not(.selected):not(.drop-hover) {
+    box-shadow:
+      0 5px 14px rgba(0, 0, 0, 0.34),
+      0 0 0 1px rgba(255, 255, 255, 0.38);
+    filter: brightness(1.02);
+  }
+
+  .playing-card.card-gliding {
+    box-shadow:
+      0 22px 42px rgba(0, 0, 0, 0.44),
+      0 6px 14px rgba(0, 0, 0, 0.24),
+      0 0 0 1px rgba(255, 255, 255, 0.48);
+  }
+
+  .playing-card.card-just-flipped {
+    animation: cardFlipReveal 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  @keyframes cardFlipReveal {
+    0%   { transform: perspective(500px) rotateY(72deg) scale(0.96); filter: brightness(0.9); }
+    100% { transform: perspective(500px) rotateY(0deg) scale(1); filter: brightness(1); }
+  }
+
+  .playing-card.foundation-sparkle {
+    animation: foundationGlow 440ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  @keyframes foundationGlow {
+    0%   { box-shadow: 0 0 0 0 rgba(253, 224, 71, 0.85), 0 0 24px rgba(253, 224, 71, 0.75); }
+    55%  { box-shadow: 0 0 0 5px rgba(253, 224, 71, 0.38), 0 0 28px rgba(253, 224, 71, 0.45); }
+    100% { box-shadow: 0 2px 7px rgba(0, 0, 0, 0.30), 0 0 0 1px rgba(15, 23, 42, 0.15); }
+  }
+
+  .playing-card.face-down {
+    cursor: default;
+  }
+
+  .playing-card.stock-clickable {
+    cursor: pointer;
+  }
+
+  .playing-card.stock-clickable:hover {
+    filter: brightness(1.06);
+  }
+
+  /* Crisp cool-gray dimming for Spider non-movable cards (exact match to Spider demo!) */
+  .playing-card.dimmed {
+    background: #C5CDD8;
+    filter: saturate(0.58) brightness(0.84) contrast(0.95);
+    cursor: default;
+  }
+
+  .playing-card.selected {
+    box-shadow:
+      0 0 0 3px #38BDF8,
+      0 6px 18px rgba(0, 0, 0, 0.38);
+  }
+
+  .playing-card.drop-hover {
+    box-shadow:
+      0 0 0 3px #67E8F9,
+      0 0 24px rgba(103, 232, 249, 0.78),
+      0 4px 14px rgba(0, 0, 0, 0.36);
+    filter: brightness(1.045);
+    animation: dropTargetPulse 950ms ease-in-out infinite alternate;
+  }
+
+  .card-slot.drop-hover {
+    animation: dropSlotPulse 950ms ease-in-out infinite alternate;
+  }
+
+  @keyframes dropTargetPulse {
+    from { box-shadow: 0 0 0 2.5px #67E8F9, 0 0 18px rgba(103, 232, 249, 0.60), 0 4px 14px rgba(0, 0, 0, 0.35); }
+    to   { box-shadow: 0 0 0 3.5px #A5F3FC, 0 0 28px rgba(103, 232, 249, 0.88), 0 4px 14px rgba(0, 0, 0, 0.35); }
+  }
+
+  @keyframes dropSlotPulse {
+    from { border-color: #7CE0FF; box-shadow: 0 0 0 2px rgba(96, 205, 255, 0.45), inset 0 0 14px rgba(124, 224, 255, 0.22); }
+    to   { border-color: #BAE6FD; box-shadow: 0 0 0 3.5px rgba(124, 224, 255, 0.75), inset 0 0 20px rgba(124, 224, 255, 0.34); }
+  }
+
+  .playing-card.hint-pulse {
+    box-shadow:
+      0 0 0 3px #FACC15,
+      0 0 18px rgba(250, 204, 21, 0.65);
+    animation: hintGlow 900ms ease-in-out infinite alternate;
+  }
+
+  @keyframes hintGlow {
+    from { box-shadow: 0 0 0 3px #FACC15, 0 0 10px rgba(250, 204, 21, 0.5); }
+    to   { box-shadow: 0 0 0 4px #FEF08A, 0 0 22px rgba(250, 204, 21, 0.9); }
+  }
+
+  .playing-card.dragging-source {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .playing-card svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* Floating GPU-Composited Drag Stack (Zero-lag outer translate + smooth inner lift & tilt!) */
+  .drag-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9000;
+  }
+
+  .drag-stack {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    transform-origin: 50% 28%;
+    will-change: transform;
+  }
+
+  .drag-stack.returning {
+    transition: transform 195ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .drag-stack-lift {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+    transform-origin: center center;
+    transform: scale(1);
+    transition: transform 145ms cubic-bezier(0.2, 0.92, 0.3, 1);
+  }
+
+  .drag-stack-lift.lifted {
+    transform: scale(1.036);
+  }
+
+  .drag-layer .playing-card {
+    box-shadow:
+      0 3px 9px rgba(0, 0, 0, 0.30),
+      0 0 0 1px rgba(255, 255, 255, 0.32);
+    transition: box-shadow 145ms cubic-bezier(0.2, 0.92, 0.3, 1);
+  }
+
+  .drag-stack-lift.lifted .playing-card {
+    box-shadow:
+      0 22px 42px rgba(0, 0, 0, 0.44),
+      0 6px 14px rgba(0, 0, 0, 0.24),
+      0 0 0 1px rgba(255, 255, 255, 0.48);
+  }
+
+  .freecell-crown-badge {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    border-radius: 10px;
+    background: rgba(6, 46, 21, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25), 0 2px 10px rgba(0, 0, 0, 0.18);
+  }
+
+  .freecell-crown-badge svg {
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  }
+
+  /* Victory Overlay & 60fps Cascade Canvas */
+  .victory-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 8000;
+  }
+
+  .victory-canvas.hidden {
+    display: none;
+  }
+
+  .win-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 8500;
+    display: grid;
+    place-items: center;
+    background: rgba(4, 16, 10, 0.34);
+    backdrop-filter: blur(4px);
+  }
+
+  .win-card {
+    padding: 26px 38px;
+    border-radius: 14px;
+    background: rgba(14, 24, 20, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(22px);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
+    text-align: center;
+    color: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .win-card h2 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+  }
+
+  .win-card p {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.86);
+  }
+}
