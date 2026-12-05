@@ -270,6 +270,9 @@ impl AppController {
     }
 
     pub fn window_title(&self) -> &'static str {
+        if self.compact_classic_window_size().is_some() {
+            return "Minesweeper";
+        }
         match self.route.as_str() {
             "minesweeper" => "WinGame — Minesweeper",
             "klondike" => "WinGame — Solitaire (Klondike)",
@@ -279,6 +282,28 @@ impl AppController {
             "settings" => "WinGame — Settings",
             _ => "WinGame",
         }
+    }
+
+    /// Returns the compact Classic Windows XP Minesweeper window size `(width, height)`
+    /// in logical pixels when Minesweeper is active in `ClassicGray` theme.
+    pub fn compact_classic_window_size(&self) -> Option<(f64, f64)> {
+        if self.route != "minesweeper"
+            || self.settings.minesweeper_theme != MinesweeperTheme::ClassicGray
+        {
+            return None;
+        }
+        let w = self.minesweeper.width as f64;
+        let h = self.minesweeper.height as f64;
+        let cell = if self.minesweeper.width <= 12 && self.minesweeper.height <= 12 {
+            26.0
+        } else if self.minesweeper.width <= 20 && self.minesweeper.height <= 18 {
+            24.0
+        } else {
+            22.0
+        };
+        let win_w = (w * cell + 28.0).max(236.0);
+        let win_h = (h * cell + 140.0).max(310.0);
+        Some((win_w, win_h))
     }
 
     pub fn serialize_state(&self) -> String {
@@ -982,5 +1007,24 @@ mod tests {
             let parsed: Result<ClientAction, _> = serde_json::from_str(raw);
             assert!(parsed.is_ok(), "Failed to deserialize IPC action: {raw}");
         }
+    }
+
+    #[test]
+    fn classic_minesweeper_compact_window_sizing() {
+        let mut ctrl = AppController::new();
+        ctrl.route = "minesweeper".to_string();
+        ctrl.settings.minesweeper_theme = MinesweeperTheme::ModernBlue;
+        assert_eq!(ctrl.compact_classic_window_size(), None);
+
+        ctrl.settings.minesweeper_theme = MinesweeperTheme::ClassicGray;
+        ctrl.minesweeper = MinesweeperGame::new(Difficulty::Easy, 1, false);
+        assert_eq!(ctrl.compact_classic_window_size(), Some((262.0, 374.0)));
+        assert_eq!(ctrl.window_title(), "Minesweeper");
+
+        ctrl.minesweeper = MinesweeperGame::new(Difficulty::Expert, 1, false);
+        assert_eq!(ctrl.compact_classic_window_size(), Some((688.0, 492.0)));
+
+        ctrl.route = "hub".to_string();
+        assert_eq!(ctrl.compact_classic_window_size(), None);
     }
 }

@@ -222,6 +222,8 @@
   function renderAll() {
     if (!state) return;
     const isDark = state.settings.theme === "Dark";
+    const isClassicCompact = state.route === "minesweeper" && state.settings.minesweeper_theme === "ClassicGray";
+    document.body.classList.toggle("classic-mine-compact", isClassicCompact);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
     document.documentElement.dataset.accent = state.settings.accent;
     document.documentElement.dataset.felt = state.settings.table_felt;

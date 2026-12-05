@@ -89,6 +89,38 @@ mod macos_glass {
             }
         }
     }
+
+    /// Sets the macOS Dock & App Switcher icon directly from embedded PNG bytes so the
+    /// golden rounded-square game controller icon shows even when running the raw binary.
+    pub fn set_dock_icon(png_bytes: &[u8]) {
+        unsafe {
+            let (Some(app_cls), Some(data_cls), Some(img_cls)) = (
+                AnyClass::get("NSApplication"),
+                AnyClass::get("NSData"),
+                AnyClass::get("NSImage"),
+            ) else {
+                return;
+            };
+            let app: *mut AnyObject = msg_send![app_cls, sharedApplication];
+            if app.is_null() {
+                return;
+            }
+            let data: *mut AnyObject = msg_send![
+                data_cls,
+                dataWithBytes: png_bytes.as_ptr() as *const std::ffi::c_void,
+                length: png_bytes.len()
+            ];
+            if data.is_null() {
+                return;
+            }
+            let img: *mut AnyObject = msg_send![img_cls, alloc];
+            let img: *mut AnyObject = msg_send![img, initWithData: data];
+            if !img.is_null() {
+                let _: () = msg_send![app, setApplicationIconImage: img];
+                let _: () = msg_send![img, release];
+            }
+        }
+    }
 }
 
 enum UserEvent {
@@ -101,6 +133,7 @@ const CARDS_JS: &[u8] = include_bytes!("../ui/cards.js");
 const MINESWEEPER_JS: &[u8] = include_bytes!("../ui/minesweeper.js");
 const APP_JS: &[u8] = include_bytes!("../ui/app.js");
 const BLOOM_HERO_JPG: &[u8] = include_bytes!("../ui/assets/bloom_hero.jpg");
+const BRAND_ICON_PNG: &[u8] = include_bytes!("../ui/assets/brand_icon.png");
 const COURT_KING_RED: &[u8] = include_bytes!("../ui/assets/court_king_red.jpg");
 const COURT_KING_BLACK: &[u8] = include_bytes!("../ui/assets/court_king_black.jpg");
 const COURT_QUEEN_RED: &[u8] = include_bytes!("../ui/assets/court_queen_red.jpg");
@@ -142,6 +175,7 @@ fn main() -> wry::Result<()> {
                 "/minesweeper.js" => ("application/javascript; charset=utf-8", MINESWEEPER_JS),
                 "/app.js" => ("application/javascript; charset=utf-8", APP_JS),
                 "/assets/bloom_hero.jpg" => ("image/jpeg", BLOOM_HERO_JPG),
+                "/assets/brand_icon.png" => ("image/png", BRAND_ICON_PNG),
                 "/assets/court_king_red.jpg" => ("image/jpeg", COURT_KING_RED),
                 "/assets/court_king_black.jpg" => ("image/jpeg", COURT_KING_BLACK),
                 "/assets/court_queen_red.jpg" => ("image/jpeg", COURT_QUEEN_RED),
@@ -162,7 +196,13 @@ fn main() -> wry::Result<()> {
         .build(&window)?;
 
     #[cfg(target_os = "macos")]
-    macos_glass::install_vibrancy(&window, controller.settings.theme == ThemeMode::Dark);
+    {
+        macos_glass::install_vibrancy(&window, controller.settings.theme == ThemeMode::Dark);
+        macos_glass::set_dock_icon(BRAND_ICON_PNG);
+    }
+
+    let mut saved_full_size = LogicalSize::new(1260.0_f64, 800.0_f64);
+    let mut last_compact_size: Option<(f64, f64)> = None;
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -192,10 +232,30 @@ fn main() -> wry::Result<()> {
                     }
                     controller.handle_action(action);
                     window.set_title(controller.window_title());
+
+                    let target_compact = controller.compact_classic_window_size();
+                    if target_compact != last_compact_size {
+                        if last_compact_size.is_none() && target_compact.is_some() {
+                            let sf = window.scale_factor();
+                            let cur = window.inner_size().to_logical::<f64>(sf);
+                            if cur.width >= 900.0 && cur.height >= 600.0 {
+                                saved_full_size = cur;
+                            }
+                        }
+                        if let Some((cw, ch)) = target_compact {
+                            window.set_min_inner_size(Some(LogicalSize::new(cw, ch)));
+                            window.set_inner_size(LogicalSize::new(cw, ch));
+                        } else {
+                            window.set_min_inner_size(Some(LogicalSize::new(980.0, 640.0)));
+                            window.set_inner_size(saved_full_size);
+                        }
+                        last_compact_size = target_compact;
+                    }
+
                     #[cfg(target_os = "macos")]
                     macos_glass::set_appearance(
                         &window,
-                        controller.settings.theme == ThemeMode::Dark,
+                        target_compact.is_none() && controller.settings.theme == ThemeMode::Dark,
                     );
                     let state_json = controller.serialize_state();
                     let script = format!(

@@ -1,6 +1,7 @@
 // Minesweeper Renderer — Authentic Modern (Windows 11) + Authentic Classic (Windows 95/XP)
 window.WinMinesweeper = (() => {
   let showCustom = false;
+  let showClassicMenu = false;
   let customW = "16";
   let customH = "16";
   let customM = "40";
@@ -90,13 +91,13 @@ window.WinMinesweeper = (() => {
         <circle cx="19.5" cy="11.5" r="1.8" fill="#000"/>
         <path d="M 9 18.5 Q 15 24.5 21 18.5" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>`;
     }
-    return `<svg viewBox="0 0 30 30" width="26" height="26">
+    return `<svg viewBox="0 0 30 30" width="22" height="22">
       <circle cx="15" cy="15" r="12.5" fill="#FFFF00" stroke="#000" stroke-width="1.6"/>
       ${face}
     </svg>`;
   }
 
-  // Authentic glowing red 7-segment LED digits (matches Hình 2!)
+  // Authentic glowing red 7-segment LED digits (matches Classic Win95/XP!)
   const SEG_MAP = {
     "0": [1, 1, 1, 0, 1, 1, 1],
     "1": [0, 0, 1, 0, 0, 1, 0],
@@ -113,8 +114,8 @@ window.WinMinesweeper = (() => {
 
   function sevenSegDigitSvg(ch) {
     const m = SEG_MAP[ch] || [0, 0, 0, 0, 0, 0, 0];
-    const col = (on) => (on ? "#FF0000" : "#400000");
-    return `<svg viewBox="0 0 18 32" width="16" height="28">
+    const col = (on) => (on ? "#FF0000" : "#420000");
+    return `<svg viewBox="0 0 18 32" width="13" height="24">
       <polygon points="2,1 16,1 13.5,4.2 4.5,4.2" fill="${col(m[0])}"/>
       <polygon points="1,2 4.2,4.8 4.2,14 1,15.5" fill="${col(m[1])}"/>
       <polygon points="17,2 17,15.5 13.8,14 13.8,4.8" fill="${col(m[2])}"/>
@@ -186,14 +187,22 @@ window.WinMinesweeper = (() => {
   }
 
   function computeCellSize(game, containerW, containerH, isClassic) {
-    const gap = isClassic ? 0 : (game.width >= 24 ? 1.8 : 2.5);
-    const padX = isClassic ? 90 : 290;
-    const padY = isClassic ? 185 : 115;
+    if (isClassic) {
+      const target = (game.width <= 12 && game.height <= 12) ? 26
+        : (game.width <= 20 && game.height <= 18) ? 24
+        : 22;
+      const availW = Math.max(160, window.innerWidth - 28);
+      const availH = Math.max(160, window.innerHeight - 140);
+      return Math.floor(Math.max(16, Math.min(target, availW / game.width, availH / game.height)));
+    }
+    const gap = game.width >= 24 ? 1.8 : 2.5;
+    const padX = 290;
+    const padY = 115;
     const availW = Math.max(240, containerW - padX);
     const availH = Math.max(220, containerH - padY);
     const cw = (availW - gap * (game.width - 1)) / game.width;
     const ch = (availH - gap * (game.height - 1)) / game.height;
-    return Math.floor(Math.max(18, Math.min(isClassic ? 40 : 54, Math.min(cw, ch))));
+    return Math.floor(Math.max(18, Math.min(54, Math.min(cw, ch))));
   }
 
   function render(container, state, send) {
@@ -204,10 +213,10 @@ window.WinMinesweeper = (() => {
 
     const diffKey = typeof game.difficulty === "string" ? game.difficulty : "Custom";
     const cellPx = computeCellSize(game, window.innerWidth - 224, window.innerHeight - 40, isClassic);
-    const fontPx = Math.round(cellPx * (isClassic ? 0.62 : 0.58));
+    const fontPx = Math.round(cellPx * (isClassic ? 0.64 : 0.58));
 
-    const toolbar = `
-      <div class="mine-toolbar ${isClassic ? "classic-bar" : ""}">
+    const toolbar = isClassic ? "" : `
+      <div class="mine-toolbar">
         <div class="mine-toolbar-group">
           <button class="mine-pill ${diffKey === "Easy" ? "active" : ""}" data-m-diff="Easy">Easy 9×9</button>
           <button class="mine-pill ${diffKey === "Medium" ? "active" : ""}" data-m-diff="Medium">Medium 16×16</button>
@@ -216,8 +225,8 @@ window.WinMinesweeper = (() => {
         </div>
         <div class="mine-toolbar-group">
           <div class="mine-segmented" title="Switch between Windows 11 Modern and Windows 95/XP Classic Minesweeper">
-            <button class="mine-pill ${!isClassic ? "active" : ""}" data-m-style="ModernBlue">Modern Win11</button>
-            <button class="mine-pill ${isClassic ? "active" : ""}" data-m-style="ClassicGray">Classic XP</button>
+            <button class="mine-pill active" data-m-style="ModernBlue">Modern Win11</button>
+            <button class="mine-pill" data-m-style="ClassicGray">Classic XP</button>
           </div>
           <button class="mine-pill ${game.flag_mode ? "active" : ""}" data-m-flag-mode>${ICON_FLAG}<span>${game.flag_mode ? "Flag: ON" : "Flag"}</span></button>
           <button class="mine-pill" data-m-new>${ICON_NEW}<span>New</span></button>
@@ -274,8 +283,27 @@ window.WinMinesweeper = (() => {
 
     let bodyHtml = "";
     if (isClassic) {
+      const qMarks = !!state.settings.minesweeper_question_marks;
       bodyHtml = `
         <div class="mine-classic-stage">
+          <div class="classic-menubar">
+            <button class="classic-menu-btn ${showClassicMenu ? "open" : ""}" id="classic-menu-game" type="button">Game</button>
+            <button class="classic-menu-btn" id="classic-menu-modern" type="button" title="Switch back to WinGame Modern UI">Modern UI</button>
+            ${showClassicMenu ? `
+              <div class="classic-menu-dropdown" id="classic-game-dropdown">
+                <button class="classic-menu-item" data-m-new><span class="cm-check"></span><span>New</span><span class="cm-key">⌘N</span></button>
+                <div class="classic-menu-sep"></div>
+                <button class="classic-menu-item" data-m-diff="Easy"><span class="cm-check">${diffKey === "Easy" ? "✓" : ""}</span><span>Beginner (9×9)</span></button>
+                <button class="classic-menu-item" data-m-diff="Medium"><span class="cm-check">${diffKey === "Medium" ? "✓" : ""}</span><span>Intermediate (16×16)</span></button>
+                <button class="classic-menu-item" data-m-diff="Expert"><span class="cm-check">${diffKey === "Expert" ? "✓" : ""}</span><span>Expert (30×16)</span></button>
+                <button class="classic-menu-item" data-m-custom-toggle><span class="cm-check">${diffKey === "Custom" ? "✓" : ""}</span><span>Custom…</span></button>
+                <div class="classic-menu-sep"></div>
+                <button class="classic-menu-item" id="classic-toggle-marks"><span class="cm-check">${qMarks ? "✓" : ""}</span><span>Marks (?)</span></button>
+                <button class="classic-menu-item" data-m-flag-mode><span class="cm-check">${game.flag_mode ? "✓" : ""}</span><span>Flag Mode</span></button>
+                <div class="classic-menu-sep"></div>
+                <button class="classic-menu-item" data-m-daily><span class="cm-check">${game.is_daily ? "✓" : ""}</span><span>Daily Challenge</span></button>
+              </div>` : ""}
+          </div>
           <div class="classic-cabinet">
             <div class="classic-header">
               ${renderLed(game.remainingMines)}
@@ -290,6 +318,19 @@ window.WinMinesweeper = (() => {
               </div>
             </div>
           </div>
+          ${showCustom ? `
+          <div class="classic-custom-overlay">
+            <div class="classic-custom-dialog">
+              <div class="classic-custom-title">Custom Field</div>
+              <label><span>Height (5–24):</span><input id="mc-h" value="${customH}" /></label>
+              <label><span>Width (5–30):</span><input id="mc-w" value="${customW}" /></label>
+              <label><span>Mines:</span><input id="mc-m" value="${customM}" /></label>
+              <div class="classic-custom-actions">
+                <button class="classic-dialog-btn" id="mc-apply">OK</button>
+                <button class="classic-dialog-btn" id="mc-cancel">Cancel</button>
+              </div>
+            </div>
+          </div>` : ""}
         </div>`;
     } else {
       const resultBlock = game.status === "Won"
@@ -334,27 +375,62 @@ window.WinMinesweeper = (() => {
 
     container.innerHTML = `<div class="mine-shell">${toolbar}${bodyHtml}</div>`;
 
-    // Wire toolbar controls
+    // Wire classic XP menu bar ("Game" dropdown + "Modern UI" switch)
+    container.querySelector("#classic-menu-game")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      showClassicMenu = !showClassicMenu;
+      render(container, state, send);
+    });
+    container.querySelector("#classic-menu-modern")?.addEventListener("click", () => {
+      showClassicMenu = false;
+      showCustom = false;
+      send({ type: "setMinesweeperTheme", theme: "ModernBlue" });
+    });
+    container.querySelector("#classic-toggle-marks")?.addEventListener("click", () => {
+      showClassicMenu = false;
+      send({ type: "setQuestionMarks", value: !state.settings.minesweeper_question_marks });
+    });
+    if (showClassicMenu) {
+      container.querySelector(".classic-cabinet")?.addEventListener("mousedown", () => {
+        showClassicMenu = false;
+        render(container, state, send);
+      }, { once: true });
+    }
+
+    // Wire toolbar & menu controls
     container.querySelectorAll("[data-m-diff]").forEach((el) => {
       el.addEventListener("click", () => {
+        showClassicMenu = false;
         showCustom = false;
         send({ type: "mineNew", difficulty: el.dataset.mDiff });
       });
     });
     container.querySelectorAll("[data-m-style]").forEach((el) => {
       el.addEventListener("click", () => {
+        showClassicMenu = false;
+        showCustom = false;
         send({ type: "setMinesweeperTheme", theme: el.dataset.mStyle });
       });
     });
     container.querySelector("[data-m-custom-toggle]")?.addEventListener("click", () => {
+      showClassicMenu = false;
       showCustom = !showCustom;
       render(container, state, send);
     });
-    container.querySelector("[data-m-flag-mode]")?.addEventListener("click", () => send({ type: "mineToggleFlagMode" }));
-    container.querySelectorAll("[data-m-new]").forEach((el) => {
-      el.addEventListener("click", () => send({ type: "mineNew", difficulty: game.difficulty }));
+    container.querySelector("[data-m-flag-mode]")?.addEventListener("click", () => {
+      showClassicMenu = false;
+      send({ type: "mineToggleFlagMode" });
     });
-    container.querySelector("[data-m-daily]")?.addEventListener("click", () => send({ type: "mineDaily" }));
+    container.querySelectorAll("[data-m-new]").forEach((el) => {
+      el.addEventListener("click", () => {
+        showClassicMenu = false;
+        send({ type: "mineNew", difficulty: game.difficulty });
+      });
+    });
+    container.querySelector("[data-m-daily]")?.addEventListener("click", () => {
+      showClassicMenu = false;
+      send({ type: "mineDaily" });
+    });
     container.querySelector("#mine-smiley")?.addEventListener("click", () => send({ type: "mineNew", difficulty: game.difficulty }));
 
     if (showCustom) {
@@ -364,6 +440,10 @@ window.WinMinesweeper = (() => {
       wIn?.addEventListener("input", (e) => (customW = e.target.value));
       hIn?.addEventListener("input", (e) => (customH = e.target.value));
       mIn?.addEventListener("input", (e) => (customM = e.target.value));
+      container.querySelector("#mc-cancel")?.addEventListener("click", () => {
+        showCustom = false;
+        render(container, state, send);
+      });
       container.querySelector("#mc-apply")?.addEventListener("click", () => {
         showCustom = false;
         send({
