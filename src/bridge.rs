@@ -69,6 +69,7 @@ pub struct FullStatePayload<'a> {
     pub celebrate_game: Option<GameId>,
     pub auto_complete_klondike: bool,
     pub auto_drain_freecell: bool,
+    pub compact_mode: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -85,6 +86,7 @@ pub enum ClientAction {
     },
     DismissNotice,
     TickSecond,
+    ToggleCompactMode,
 
     // Settings
     SetTheme {
@@ -229,6 +231,14 @@ pub struct AppController {
     pub celebrate_game: Option<GameId>,
     pub auto_complete_klondike: bool,
     pub auto_drain_freecell: bool,
+    pub compact_mode: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowMode {
+    Full,
+    CompactGame,
+    ClassicMinesweeper(u32, u32),
 }
 
 impl AppController {
@@ -266,12 +276,22 @@ impl AppController {
             celebrate_game: None,
             auto_complete_klondike: false,
             auto_drain_freecell: false,
+            compact_mode: false,
         }
     }
 
     pub fn window_title(&self) -> &'static str {
-        if self.compact_classic_window_size().is_some() {
+        if matches!(self.window_mode(), WindowMode::ClassicMinesweeper(_, _)) {
             return "Minesweeper";
+        }
+        if matches!(self.window_mode(), WindowMode::CompactGame) {
+            return match self.route.as_str() {
+                "minesweeper" => "Minesweeper",
+                "klondike" => "Solitaire",
+                "spider" => "Spider Solitaire",
+                "freecell" => "FreeCell",
+                _ => "WinGame",
+            };
         }
         match self.route.as_str() {
             "minesweeper" => "WinGame — Minesweeper",
@@ -282,6 +302,21 @@ impl AppController {
             "settings" => "WinGame — Settings",
             _ => "WinGame",
         }
+    }
+
+    pub fn window_mode(&self) -> WindowMode {
+        if let Some((w, h)) = self.compact_classic_window_size() {
+            return WindowMode::ClassicMinesweeper(w.round() as u32, h.round() as u32);
+        }
+        if self.compact_mode
+            && matches!(
+                self.route.as_str(),
+                "minesweeper" | "klondike" | "spider" | "freecell"
+            )
+        {
+            return WindowMode::CompactGame;
+        }
+        WindowMode::Full
     }
 
     /// Returns the compact Classic Windows XP Minesweeper window size `(width, height)`
@@ -342,6 +377,7 @@ impl AppController {
             celebrate_game: self.celebrate_game,
             auto_complete_klondike: self.auto_complete_klondike,
             auto_drain_freecell: self.auto_drain_freecell,
+            compact_mode: self.compact_mode,
         };
 
         serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string())
@@ -444,6 +480,11 @@ impl AppController {
             ClientAction::DismissNotice => {
                 self.notice = None;
             }
+            ClientAction::ToggleCompactMode => {
+                self.compact_mode = !self.compact_mode;
+                self.audio
+                    .play(SoundEffect::UiClick, self.settings.sound_enabled);
+            }
             ClientAction::TickSecond => match self.route.as_str() {
                 "minesweeper" => self.minesweeper.tick_second(),
                 "klondike" => self.klondike.tick_second(),
@@ -477,6 +518,12 @@ impl AppController {
                 self.storage.save_settings(&self.settings);
             }
             ClientAction::SetMinesweeperTheme { theme } => {
+                if self.settings.minesweeper_theme == MinesweeperTheme::ClassicGray
+                    && theme != MinesweeperTheme::ClassicGray
+                {
+                    // Switching from Classic XP back to Modern UI restores default full WinGame UI
+                    self.compact_mode = false;
+                }
                 self.settings.minesweeper_theme = theme;
                 self.storage.save_settings(&self.settings);
                 self.audio
@@ -1026,5 +1073,11 @@ mod tests {
 
         ctrl.route = "hub".to_string();
         assert_eq!(ctrl.compact_classic_window_size(), None);
+        assert_eq!(ctrl.window_mode(), WindowMode::Full);
+
+        ctrl.route = "klondike".to_string();
+        ctrl.compact_mode = true;
+        assert_eq!(ctrl.window_mode(), WindowMode::CompactGame);
+        assert_eq!(ctrl.window_title(), "Solitaire");
     }
 }

@@ -2,7 +2,7 @@ mod bridge;
 mod core;
 mod games;
 
-use bridge::{AppController, ClientAction};
+use bridge::{AppController, ClientAction, WindowMode};
 use core::storage::ThemeMode;
 use std::borrow::Cow;
 use tao::dpi::LogicalSize;
@@ -202,7 +202,10 @@ fn main() -> wry::Result<()> {
     }
 
     let mut saved_full_size = LogicalSize::new(1260.0_f64, 800.0_f64);
-    let mut last_compact_size: Option<(f64, f64)> = None;
+    let mut last_window_mode = WindowMode::Full;
+    let mut last_title = controller.window_title();
+    #[cfg(target_os = "macos")]
+    let mut last_is_dark = controller.settings.theme == ThemeMode::Dark;
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -231,32 +234,51 @@ fn main() -> wry::Result<()> {
                         return;
                     }
                     controller.handle_action(action);
-                    window.set_title(controller.window_title());
 
-                    let target_compact = controller.compact_classic_window_size();
-                    if target_compact != last_compact_size {
-                        if last_compact_size.is_none() && target_compact.is_some() {
+                    let next_title = controller.window_title();
+                    if next_title != last_title {
+                        window.set_title(next_title);
+                        last_title = next_title;
+                    }
+
+                    let next_mode = controller.window_mode();
+                    if next_mode != last_window_mode {
+                        if last_window_mode == WindowMode::Full {
                             let sf = window.scale_factor();
                             let cur = window.inner_size().to_logical::<f64>(sf);
                             if cur.width >= 900.0 && cur.height >= 600.0 {
                                 saved_full_size = cur;
                             }
                         }
-                        if let Some((cw, ch)) = target_compact {
-                            window.set_min_inner_size(Some(LogicalSize::new(cw, ch)));
-                            window.set_inner_size(LogicalSize::new(cw, ch));
-                        } else {
-                            window.set_min_inner_size(Some(LogicalSize::new(980.0, 640.0)));
-                            window.set_inner_size(saved_full_size);
+                        match next_mode {
+                            WindowMode::ClassicMinesweeper(cw, ch) => {
+                                let sz = LogicalSize::new(f64::from(cw), f64::from(ch));
+                                window.set_min_inner_size(Some(sz));
+                                window.set_inner_size(sz);
+                            }
+                            WindowMode::CompactGame => {
+                                let w = (saved_full_size.width - 220.0).max(940.0);
+                                let h = saved_full_size.height.max(680.0);
+                                window.set_min_inner_size(Some(LogicalSize::new(760.0, 560.0)));
+                                window.set_inner_size(LogicalSize::new(w, h));
+                            }
+                            WindowMode::Full => {
+                                window.set_min_inner_size(Some(LogicalSize::new(980.0, 640.0)));
+                                window.set_inner_size(saved_full_size);
+                            }
                         }
-                        last_compact_size = target_compact;
+                        last_window_mode = next_mode;
                     }
 
                     #[cfg(target_os = "macos")]
-                    macos_glass::set_appearance(
-                        &window,
-                        target_compact.is_none() && controller.settings.theme == ThemeMode::Dark,
-                    );
+                    {
+                        let want_dark = !matches!(next_mode, WindowMode::ClassicMinesweeper(_, _))
+                            && controller.settings.theme == ThemeMode::Dark;
+                        if want_dark != last_is_dark {
+                            macos_glass::set_appearance(&window, want_dark);
+                            last_is_dark = want_dark;
+                        }
+                    }
                     let state_json = controller.serialize_state();
                     let script = format!(
                         "window.__WINGAME_RECEIVE__ && window.__WINGAME_RECEIVE__({state_json});"

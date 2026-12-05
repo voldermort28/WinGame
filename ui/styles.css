@@ -394,6 +394,73 @@
     gap: 4px;
   }
 
+  .chrome-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 9px;
+    margin-right: 4px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--text-secondary);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+
+  .chrome-pill-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  .chrome-pill-btn.active {
+    background: var(--accent);
+    color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .chrome-pill-btn.active:hover {
+    background: var(--accent-hover);
+    color: #FFFFFF;
+  }
+
+  .chrome-pill-btn.hidden {
+    display: none;
+  }
+
+  .chrome-pill-btn svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  /* Compact / Focus Game Mode (Standalone Windows-style window without sidebar!) */
+  body.game-compact-mode #sidebar {
+    display: none;
+  }
+
+  body.game-compact-mode .top-chrome {
+    height: 36px;
+    padding: 0 12px 0 78px;
+  }
+
+  body.game-compact-mode .content-stage {
+    margin: 0;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    box-shadow: none;
+  }
+
   .chrome-icon-btn {
     width: 32px;
     height: 28px;
@@ -434,6 +501,12 @@
     border-left: 1px solid var(--pane-border);
     box-shadow: -2px -2px 24px rgba(15, 23, 42, 0.06), var(--glass-specular);
     overflow: hidden;
+  }
+
+  /* Skip invisible desktop Gaussian blur behind opaque game stages (zero GPU waste in WKWebView!) */
+  .content-stage.opaque-game {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .view {
@@ -1181,9 +1254,10 @@
   .mine-modern-grid {
     display: grid;
     gap: 2.5px;
+    contain: layout style paint;
   }
 
-  /* EXACT Microsoft Minesweeper Modern Blue glossy pillow tile — ZERO bullseye circles! */
+  /* EXACT Microsoft Minesweeper Modern Blue glossy pillow tile — GPU-optimized 120fps! */
   .mine-tile-modern {
     position: relative;
     display: grid;
@@ -1191,15 +1265,12 @@
     border-radius: 4px;
     cursor: pointer;
     font-weight: 800;
-    transition: filter 90ms ease, transform 70ms ease;
+    contain: layout style paint;
     background:
       radial-gradient(ellipse 72% 66% at 50% 44%, #ADE7FF 0%, #6AC0FC 48%, #4194EB 84%, #2C73CF 100%);
     box-shadow:
       inset 0 1.5px 1px rgba(255, 255, 255, 0.72),
-      inset 1.5px 0 1.5px rgba(215, 245, 255, 0.35),
-      inset 0 -2px 3px rgba(13, 52, 118, 0.48),
-      inset -1.5px 0 2px rgba(18, 62, 134, 0.32),
-      0 1px 2px rgba(0, 0, 0, 0.42);
+      inset 0 -2px 2.5px rgba(13, 52, 118, 0.50);
     border: 1px solid #1E4E99;
   }
 
@@ -1212,7 +1283,8 @@
   }
 
   .mine-tile-modern:hover:not(.revealed) {
-    filter: brightness(1.13) saturate(1.06);
+    background:
+      radial-gradient(ellipse 74% 68% at 50% 42%, #D4F4FF 0%, #8BD2FF 48%, #56A8F5 84%, #3884DE 100%);
     border-color: #9EE4FF;
     z-index: 2;
   }
@@ -1237,8 +1309,7 @@
     to   { transform: scale(1); opacity: 1; }
   }
 
-  .mine-tile-modern.flagged svg,
-  .mine-tile-classic.flagged svg {
+  .mine-tile-modern.just-flagged svg {
     animation: flagDropIn 160ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
   }
 

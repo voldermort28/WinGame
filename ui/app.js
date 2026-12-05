@@ -12,7 +12,7 @@
   let suppressNextFlip = false;
   let stageInteractionConfig = null;
   let pendingDrop = null; // { targetPileJson, toFoundation, cards: [{ key, left, top, scale, tilt, srcLeft, srcTop }] }
-  const prevCardLayout = { route: null, map: new Map(), faceUp: new Set(), movedCount: -1 };
+  const prevCardLayout = { route: null, map: new Map(), faceDown: new Map(), faceUp: new Set(), movedCount: -1 };
 
   // Global lightweight Windows 11 Fluent Reveal pointer spotlight
   document.addEventListener("pointermove", (e) => {
@@ -39,6 +39,7 @@
       showSpiderMenu = false;
       prevCardLayout.route = null;
       prevCardLayout.map.clear();
+      prevCardLayout.faceDown.clear();
       prevCardLayout.faceUp.clear();
       pendingDrop = null;
       if (activeDragCleanup) activeDragCleanup();
@@ -106,6 +107,7 @@
     btn.addEventListener("click", () => send({ type: "navigate", route: btn.dataset.route }));
   });
 
+  document.getElementById("btn-compact-mode").addEventListener("click", () => send({ type: "toggleCompactMode" }));
   document.getElementById("btn-quick-sound").addEventListener("click", () => send({ type: "toggleSound" }));
   document.getElementById("btn-quick-theme").addEventListener("click", () => send({ type: "toggleTheme" }));
   document.getElementById("infobar-close").addEventListener("click", () => send({ type: "dismissNotice" }));
@@ -148,6 +150,11 @@
         else if (state.route === "klondike") send({ type: "klondikeNew", mode: state.klondike.draw_mode });
         else if (state.route === "spider") send({ type: "spiderNew", difficulty: state.spider.difficulty });
         else if (state.route === "freecell") send({ type: "freecellRandom" });
+      } else if (k === "b") {
+        if (["minesweeper", "klondike", "spider", "freecell"].includes(state.route)) {
+          e.preventDefault();
+          send({ type: "toggleCompactMode" });
+        }
       } else if (e.key === ",") {
         e.preventDefault();
         send({ type: "navigate", route: "settings" });
@@ -222,13 +229,36 @@
   function renderAll() {
     if (!state) return;
     const isDark = state.settings.theme === "Dark";
+    const isGameRoute = ["minesweeper", "klondike", "spider", "freecell"].includes(state.route);
     const isClassicCompact = state.route === "minesweeper" && state.settings.minesweeper_theme === "ClassicGray";
+    const isGameCompact = !isClassicCompact && isGameRoute && !!state.compactMode;
+    const prevCompact = document.body.classList.contains("game-compact-mode");
+    if (prevCompact !== isGameCompact) suppressNextFlip = true;
     document.body.classList.toggle("classic-mine-compact", isClassicCompact);
+    document.body.classList.toggle("game-compact-mode", isGameCompact);
+    document.querySelector(".content-stage")?.classList.toggle("opaque-game", isGameRoute);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
     document.documentElement.dataset.accent = state.settings.accent;
     document.documentElement.dataset.felt = state.settings.table_felt;
     const meta = document.querySelector('meta[name="color-scheme"]');
     if (meta) meta.content = isDark ? "dark" : "light";
+
+    // Compact / Full UI toggle button in top bar for all modern games
+    const compactBtn = document.getElementById("btn-compact-mode");
+    if (compactBtn) {
+      if (isGameRoute && !isClassicCompact) {
+        compactBtn.classList.remove("hidden");
+        compactBtn.classList.toggle("active", isGameCompact);
+        compactBtn.title = isGameCompact
+          ? "Hiện lại thanh bên WinGame (⌘B)"
+          : "Thu gọn giao diện — ẩn sidebar (⌘B)";
+        compactBtn.innerHTML = isGameCompact
+          ? `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="13 9 16 12 13 15"/></svg><span>Full UI</span>`
+          : `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="15 9 12 12 15 15"/></svg><span>Compact</span>`;
+      } else {
+        compactBtn.classList.add("hidden");
+      }
+    }
 
     // Sidebar active pill
     document.querySelectorAll(".nav-item[data-route]").forEach((btn) => {
@@ -399,6 +429,33 @@
     return suit === "Hearts" || suit === "Diamonds";
   }
 
+  // Independent per-column adaptive spacing: short columns stay airy & untouched,
+  // while long columns smoothly compress so the bottom card NEVER clips or hits the dock!
+  function computeColumnSteps(col, availH, idealUp, idealDown) {
+    const n = col.length;
+    if (n <= 1) return { upDy: idealUp, downDy: idealDown };
+    let nDown = 0;
+    let nUp = 0;
+    for (let r = 0; r < n - 1; r++) {
+      if (col[r].face_up === false) nDown++;
+      else nUp++;
+    }
+    const maxSpan = Math.max(40, availH);
+    if (nDown * idealDown + nUp * idealUp <= maxSpan) {
+      return { upDy: idealUp, downDy: idealDown };
+    }
+    let downDy = nDown > 0 ? Math.min(idealDown, Math.max(5.5, idealDown * 0.58)) : 0;
+    const rem = Math.max(0, maxSpan - nDown * downDy);
+    let upDy = nUp > 0 ? Math.min(idealUp, rem / nUp) : idealUp;
+    if (nDown > 0 && nUp > 0 && upDy < 13) {
+      downDy = Math.max(3, Math.min(downDy, (maxSpan * 0.14) / nDown));
+      upDy = Math.max(6, (maxSpan - nDown * downDy) / nUp);
+    } else if (nUp === 0 && nDown > 0) {
+      downDy = Math.max(3, maxSpan / nDown);
+    }
+    return { upDy, downDy };
+  }
+
   function clearPendingDropLayer() {
     if (pendingDropFallback) {
       clearTimeout(pendingDropFallback);
@@ -409,11 +466,20 @@
     activeDragCleanup = null;
   }
 
+  function cardPos(el) {
+    return {
+      left: parseFloat(el.style.left) || el.offsetLeft,
+      top: parseFloat(el.style.top) || el.offsetTop,
+    };
+  }
+
   function snapshotCardsBeforeRender(route, movesCount) {
     const map = new Map();
+    const faceDown = new Map();
     const faceUp = new Set();
     if (suppressNextFlip || prevCardLayout.route !== route || movesCount === 0) {
       prevCardLayout.map = map;
+      prevCardLayout.faceDown = faceDown;
       prevCardLayout.faceUp = faceUp;
       prevCardLayout.movedCount = movesCount;
       return;
@@ -421,6 +487,7 @@
     const stage = document.getElementById("card-stage");
     if (!stage) {
       prevCardLayout.map = map;
+      prevCardLayout.faceDown = faceDown;
       prevCardLayout.faceUp = faceUp;
       prevCardLayout.movedCount = movesCount;
       return;
@@ -428,11 +495,16 @@
     stage.querySelectorAll(".playing-card[data-ck]").forEach((el) => {
       const key = el.dataset.ck;
       faceUp.add(key);
-      const pos = { left: el.offsetLeft, top: el.offsetTop };
+      const { left, top } = cardPos(el);
+      const pos = { left, top, pile: el.dataset.pile || "" };
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(pos);
     });
+    stage.querySelectorAll(".playing-card[data-fd]").forEach((el) => {
+      faceDown.set(el.dataset.fd, cardPos(el));
+    });
     prevCardLayout.map = map;
+    prevCardLayout.faceDown = faceDown;
     prevCardLayout.faceUp = faceUp;
     prevCardLayout.movedCount = movesCount;
   }
@@ -444,7 +516,7 @@
     const drop = pendingDrop;
     pendingDrop = null;
 
-    const hadPrev = prevCardLayout.route === route && !suppressNextFlip && (prevCardLayout.map.size > 0 || !!drop);
+    const hadPrev = prevCardLayout.route === route && !suppressNextFlip && (prevCardLayout.map.size > 0 || prevCardLayout.faceDown.size > 0 || !!drop);
     const sameDeal = hadPrev && movesCount > 0;
     prevCardLayout.route = route;
     suppressNextFlip = false;
@@ -453,6 +525,7 @@
     }
 
     const flyers = [];
+    const reflowers = [];
     const newlyFlipped = [];
     const matchedEls = new Set();
 
@@ -490,10 +563,10 @@
             const el = tail[i];
             const rel = drop.cards[i];
             matchedEls.add(el);
-            // Remove the dragged card's original pre-move position so no duplicate steals it
             consumeClosestOldPos(rel.key, rel.srcLeft, rel.srcTop);
-            const dx = rel.left - el.offsetLeft;
-            const dy = rel.top - el.offsetTop;
+            const cur = cardPos(el);
+            const dx = rel.left - cur.left;
+            const dy = rel.top - cur.top;
             flyers.push({
               el,
               dx,
@@ -509,22 +582,20 @@
       }
     }
 
-    const remainingEls = [];
-    stageEl.querySelectorAll(".playing-card[data-ck]").forEach((el) => {
-      if (!matchedEls.has(el)) remainingEls.push(el);
-    });
-
-    // Pass 2: Claim stationary cards FIRST (prevents identical Spider cards stealing a moved card's origin)
+    // Pass 2: Same-pile matching FIRST (stationary cards + smooth accordion column compress/expand reflow!)
+    // Preserves natural z-index, zero scale wobble, zero shadow flash — includes face-down cards too!
     const stillUnmatched = [];
-    remainingEls.forEach((el) => {
+    stageEl.querySelectorAll(".playing-card[data-ck]").forEach((el) => {
+      if (matchedEls.has(el)) return;
       const key = el.dataset.ck;
+      const pile = el.dataset.pile || "";
       const list = prevCardLayout.map.get(key);
       if (list && list.length > 0) {
-        const newLeft = el.offsetLeft;
-        const newTop = el.offsetTop;
+        const { left: newLeft, top: newTop } = cardPos(el);
         let hitIdx = -1;
-        let hitDist = 10;
+        let hitDist = Infinity;
         for (let i = 0; i < list.length; i++) {
+          if (list[i].pile !== pile) continue;
           const d = (list[i].left - newLeft) ** 2 + (list[i].top - newTop) ** 2;
           if (d < hitDist) {
             hitDist = d;
@@ -532,23 +603,39 @@
           }
         }
         if (hitIdx !== -1) {
-          list.splice(hitIdx, 1);
+          const oldPos = list.splice(hitIdx, 1)[0];
+          const dx = oldPos.left - newLeft;
+          const dy = oldPos.top - newTop;
+          if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) {
+            reflowers.push({ el, dx, dy });
+          }
           return;
         }
       }
       stillUnmatched.push(el);
     });
 
-    // Pass 3: Animate cards moved by click-to-move, double-click, undo, draw, or auto-foundation + flip reveals
+    // Smoothly reflow face-down tableau cards in lockstep with face-up cards when a column compresses/expands!
+    stageEl.querySelectorAll(".playing-card[data-fd]").forEach((el) => {
+      const oldPos = prevCardLayout.faceDown.get(el.dataset.fd);
+      if (!oldPos) return;
+      const cur = cardPos(el);
+      const dx = oldPos.left - cur.left;
+      const dy = oldPos.top - cur.top;
+      if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) {
+        reflowers.push({ el, dx, dy });
+      }
+    });
+
+    // Pass 3: Cross-pile moves (click-to-move, double-click, undo, draw, auto-foundation) + 3D flip reveals
     stillUnmatched.forEach((el) => {
       const key = el.dataset.ck;
-      const newLeft = el.offsetLeft;
-      const newTop = el.offsetTop;
+      const { left: newLeft, top: newTop } = cardPos(el);
       const hit = consumeClosestOldPos(key, newLeft, newTop);
       if (hit) {
         const dx = hit.pos.left - newLeft;
         const dy = hit.pos.top - newTop;
-        if (dx * dx + dy * dy > 9) {
+        if (dx * dx + dy * dy > 4) {
           const pileStr = el.dataset.pile || "";
           flyers.push({
             el,
@@ -571,17 +658,39 @@
       setTimeout(() => el.classList.remove("card-just-flipped"), 240);
     });
 
-    if (!flyers.length) return;
+    if (!flyers.length && !reflowers.length) return;
 
-    // SYNCHRONOUS single-tick FLIP invert + flush + glide (ZERO 1-frame blink in WKWebView!)
+    // SYNCHRONOUS single-tick FLIP invert for BOTH reflowers & flyers before ONE layout flush!
+    reflowers.forEach(({ el, dx, dy }) => {
+      el.style.transition = "none";
+      el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+    });
     flyers.forEach(({ el, dx, dy, scale, tilt }, idx) => {
       el.classList.add("card-gliding");
       el.style.transition = "none";
       el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scale}) rotate(${tilt.toFixed(2)}deg)`;
       el.style.zIndex = String(1600 + idx);
     });
-    void stageEl.offsetHeight; // commit initial inverted frame cleanly before starting transition
+    void stageEl.offsetHeight; // commit exact initial inverted frame cleanly before starting transitions
 
+    // Play silky accordion column reflow (zero scale puff, zero shadow pop, exact z-order preserved!)
+    reflowers.forEach(({ el }) => {
+      el.style.transition = "transform 195ms cubic-bezier(0.22, 1, 0.36, 1)";
+      el.style.transform = "translate3d(0px, 0px, 0)";
+      let done = false;
+      const cleanup = () => {
+        if (done) return;
+        done = true;
+        el.style.transition = "";
+        el.style.transform = "";
+      };
+      el.addEventListener("transitionend", (ev) => {
+        if (ev.propertyName === "transform") cleanup();
+      });
+      setTimeout(cleanup, 230);
+    });
+
+    // Play elevated cross-pile card flight
     flyers.forEach(({ el, duration, origZ, toFoundation }) => {
       el.style.transition = `transform ${duration}ms cubic-bezier(0.2, 0.96, 0.3, 1), box-shadow ${duration}ms cubic-bezier(0.2, 0.96, 0.3, 1)`;
       el.style.transform = "translate3d(0px, 0px, 0) scale(1) rotate(0deg)";
@@ -688,7 +797,8 @@
         const r = el.getBoundingClientRect();
         const isCard = el.classList.contains("playing-card");
         const isTableau = typeof pile === "number" || (pile && pile.Tableau !== undefined);
-        const snapY = r.top + (isCard && isTableau ? config.cascadeDy : 0);
+        const colDy = typeof config.cascadeDy === "function" ? config.cascadeDy(pile) : config.cascadeDy;
+        const snapY = r.top + (isCard && isTableau ? colDy : 0);
         let topBound = r.top - 14;
         if (isCard && isTableau) {
           const slot = stageEl.querySelector(`.card-slot[data-pile='${el.dataset.dropPile}']`);
@@ -1013,10 +1123,10 @@
     const topY = 8;
     const tabY = topY + cardH + 20;
 
-    const maxLen = Math.max(1, ...g.tableau.map((c) => c.length));
-    const availH = Math.max(110, H - tabY - cardH - 72);
-    const faceUpDy = Math.max(20, Math.min(46, cardH * 0.285, maxLen > 1 ? availH / (maxLen - 1) : 46));
-    const faceDownDy = Math.min(13, faceUpDy * 0.36);
+    const availH = Math.max(110, H - tabY - cardH - 64);
+    const idealUpDy = Math.min(44, cardH * 0.285);
+    const idealDownDy = Math.min(13, idealUpDy * 0.36);
+    const colSteps = g.tableau.map((col) => computeColumnSteps(col, availH, idealUpDy, idealDownDy));
 
     const hint = g.hint;
     const samePile = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -1070,11 +1180,12 @@
       }
     }
 
-    // 7 Tableau Columns
+    // 7 Tableau Columns (independent per-column compression — zero dock overlap!)
     for (let t = 0; t < 7; t++) {
       const pile = { Tableau: t };
       const pileJson = JSON.stringify(pile);
       const col = g.tableau[t];
+      const { upDy, downDy } = colSteps[t];
       const hintDst = hint && samePile(hint.to, pile);
       html += `<div class="card-slot ${hintDst && col.length === 0 ? "hint-target" : ""}" data-pile='${pileJson}' ${col.length === 0 ? `data-drop-pile='${pileJson}'` : ""} style="left:${colX[t]}px;top:${tabY}px;width:${cardW}px;height:${cardH}px"></div>`;
       let y = tabY;
@@ -1085,12 +1196,12 @@
         const isHintSrc = hint && samePile(hint.from, pile) && r >= hint.card_index;
         const isHintTop = hintDst && isLast;
         html += `<div class="playing-card ${card.face_up ? "" : "face-down"} ${sel ? "selected" : ""} ${isHintSrc || isHintTop ? "hint-pulse" : ""}"
-          ${card.face_up ? `data-ck="${card.suit}_${card.rank}"` : ""}
+          ${card.face_up ? `data-ck="${card.suit}_${card.rank}"` : `data-fd='${pileJson}:${r}'`}
           data-pile='${pileJson}' ${isLast ? `data-drop-pile='${pileJson}'` : ""} data-index="${r}" data-movable="${card.face_up ? 1 : 0}"
-          style="left:${colX[t]}px;top:${y}px;width:${cardW}px;height:${cardH}px;z-index:${20 + r}">
+          style="left:${colX[t]}px;top:${y.toFixed(1)}px;width:${cardW}px;height:${cardH}px;z-index:${20 + r}">
           ${card.face_up ? WinCards.cardFaceSvg(card, four) : WinCards.cardBackSvg(back)}
         </div>`;
-        y += card.face_up ? faceUpDy : faceDownDy;
+        y += card.face_up ? upDy : downDy;
       }
     }
 
@@ -1132,7 +1243,7 @@
     }
 
     stageInteractionConfig = {
-      cascadeDy: faceUpDy,
+      cascadeDy: (pile) => (pile && pile.Tableau !== undefined ? colSteps[pile.Tableau].upDy : idealUpDy),
       canDrop: canKlondikeDrop,
       onStockClick: () => send({ type: "klondikeDraw" }),
       onAutoMove: (from, cardIndex) => send({ type: "klondikeAutoMove", from, cardIndex }),
@@ -1247,10 +1358,10 @@
     const topY = 8;
     const tabY = topY + cardH + 18;
 
-    const maxLen = Math.max(1, ...g.tableau.map((c) => c.length));
-    const availH = Math.max(110, H - tabY - cardH - 84);
-    const faceUpDy = Math.max(18, Math.min(37, cardH * 0.285, maxLen > 1 ? availH / (maxLen - 1) : 37));
-    const faceDownDy = Math.min(11, faceUpDy * 0.34);
+    const availH = Math.max(110, H - tabY - cardH - 68);
+    const idealUpDy = Math.min(37, cardH * 0.285);
+    const idealDownDy = Math.min(11, idealUpDy * 0.34);
+    const colSteps = g.tableau.map((col) => computeColumnSteps(col, availH, idealUpDy, idealDownDy));
 
     const hint = g.hint;
     let html = "";
@@ -1278,9 +1389,10 @@
       }
     }
 
-    // 10 Tableau Columns
+    // 10 Tableau Columns (independent per-column compression — even 30+ card columns never hit dock!)
     for (let c = 0; c < 10; c++) {
       const col = g.tableau[c];
+      const { upDy, downDy } = colSteps[c];
       const movableStart = g.movableStarts[c];
       const pileJson = JSON.stringify(c);
       const isHintDst = hint && hint.to_col === c;
@@ -1295,12 +1407,12 @@
         const isHintSrc = hint && hint.from_col === c && r >= hint.card_index;
         const isHintTop = isHintDst && isLast;
         html += `<div class="playing-card ${card.face_up ? "" : "face-down"} ${dimmed ? "dimmed" : ""} ${sel ? "selected" : ""} ${isHintSrc || isHintTop ? "hint-pulse" : ""}"
-          ${card.face_up ? `data-ck="${card.suit}_${card.rank}"` : ""}
+          ${card.face_up ? `data-ck="${card.suit}_${card.rank}"` : `data-fd='${pileJson}:${r}'`}
           data-pile='${pileJson}' ${isLast ? `data-drop-pile='${pileJson}'` : ""} data-index="${r}" data-movable="${movable ? 1 : 0}"
-          style="left:${colX[c]}px;top:${y}px;width:${cardW}px;height:${cardH}px;z-index:${20 + r}">
+          style="left:${colX[c]}px;top:${y.toFixed(1)}px;width:${cardW}px;height:${cardH}px;z-index:${20 + r}">
           ${card.face_up ? WinCards.cardFaceSvg(card, four) : WinCards.cardBackSvg(back)}
         </div>`;
-        y += card.face_up ? faceUpDy : faceDownDy;
+        y += card.face_up ? upDy : downDy;
       }
     }
 
@@ -1318,7 +1430,7 @@
     }
 
     stageInteractionConfig = {
-      cascadeDy: faceUpDy,
+      cascadeDy: (pile) => (typeof pile === "number" && colSteps[pile] ? colSteps[pile].upDy : idealUpDy),
       canDrop: canSpiderDrop,
       onStockClick: () => send({ type: "spiderDeal" }),
       onAutoMove: (fromCol, cardIndex) => send({ type: "spiderAutoMove", fromCol, cardIndex }),
@@ -1467,9 +1579,9 @@
     const tabX = Array.from({ length: 8 }, (_, i) => tabStart + i * (cardW + tabGap));
     const tabY = topY + cardH + 20;
 
-    const maxLen = Math.max(1, ...g.tableau.map((c) => c.length));
-    const availH = Math.max(110, H - tabY - cardH - 76);
-    const cardDy = Math.max(20, Math.min(40, cardH * 0.28, maxLen > 1 ? availH / (maxLen - 1) : 40));
+    const availH = Math.max(110, H - tabY - cardH - 68);
+    const idealCardDy = Math.min(40, cardH * 0.28);
+    const colSteps = g.tableau.map((col) => computeColumnSteps(col, availH, idealCardDy, 0));
 
     const hint = g.hint;
     const samePile = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -1573,6 +1685,7 @@
 
     for (let c = 0; c < 8; c++) {
       const col = g.tableau[c];
+      const { upDy: cardDy } = colSteps[c];
       const pile = { Tableau: c };
       const pileJson = JSON.stringify(pile);
       const isHintDst = hint && samePile(hint.to, pile);
@@ -1587,7 +1700,7 @@
         html += `<div class="playing-card ${sel ? "selected" : ""} ${isHintSrc || isHintTop ? "hint-pulse" : ""}"
           data-ck="${card.suit}_${card.rank}"
           data-pile='${pileJson}' ${isLast ? `data-drop-pile='${pileJson}'` : ""} data-index="${r}" data-movable="${movable ? 1 : 0}"
-          style="left:${tabX[c]}px;top:${tabY + r * cardDy}px;width:${cardW}px;height:${cardH}px;z-index:${20 + r}">
+          style="left:${tabX[c]}px;top:${(tabY + r * cardDy).toFixed(1)}px;width:${cardW}px;height:${cardH}px;z-index:${20 + r}">
           ${WinCards.cardFaceSvg(card, four)}
         </div>`;
       }
@@ -1597,7 +1710,7 @@
     runFlipFlight(stage, "freecell", g.moves);
 
     stageInteractionConfig = {
-      cascadeDy: cardDy,
+      cascadeDy: (pile) => (pile && pile.Tableau !== undefined && colSteps[pile.Tableau] ? colSteps[pile.Tableau].upDy : idealCardDy),
       canDrop: canFreeCellDrop,
       onStockClick: () => {},
       onAutoMove: (from, cardIndex) => send({ type: "freecellAutoMove", from, cardIndex }),
@@ -1784,6 +1897,25 @@
     if (!state) return;
     if (action.type === "tickSecond") return;
     if (action.type === "navigate") state.route = action.route;
+    else if (action.type === "toggleCompactMode") state.compactMode = !state.compactMode;
+    else if (action.type === "mineReveal") {
+      const m = state.minesweeper;
+      const idx = action.y * m.width + action.x;
+      if (m.cells[idx] && m.cells[idx].state === "Hidden") {
+        m.cells[idx].state = "Revealed";
+        m.status = "Playing";
+      }
+    } else if (action.type === "mineFlag") {
+      const m = state.minesweeper;
+      const idx = action.y * m.width + action.x;
+      if (m.cells[idx] && m.cells[idx].state === "Hidden") {
+        m.cells[idx].state = "Flagged";
+        m.remainingMines -= 1;
+      } else if (m.cells[idx] && m.cells[idx].state === "Flagged") {
+        m.cells[idx].state = "Hidden";
+        m.remainingMines += 1;
+      }
+    }
     else if (action.type === "setMinesweeperTheme") state.settings.minesweeper_theme = action.theme;
     else if (action.type === "toggleTheme") state.settings.theme = state.settings.theme === "Dark" ? "Light" : "Dark";
     else if (action.type === "setTheme") state.settings.theme = action.theme;
@@ -1867,6 +1999,7 @@
         daily_completed: ["2026-12-05:klondike"],
       },
       continueGame: "Klondike",
+      compactMode: params.get("compact") === "1",
       notice: null,
       minesweeper: {
         width: 9, height: 9, mine_count: 10, difficulty: "Easy", is_daily: false,

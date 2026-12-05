@@ -9,6 +9,15 @@ window.WinMinesweeper = (() => {
   let pressingBoard = false;
   let prevBoardSig = "";
   let prevRevealedSet = new Set();
+  let prevFlaggedSet = new Set();
+  let latestState = null;
+  let latestSend = null;
+  let tileEls = [];
+  let lastRenderedStatus = "";
+  let lastRenderedRemaining = null;
+  let lastRenderedFlagMode = null;
+  let lastRenderedDiffKey = "";
+  let lastRenderedDaily = null;
 
   function formatShortTime(secs) {
     const m = Math.floor(secs / 60);
@@ -130,12 +139,16 @@ window.WinMinesweeper = (() => {
   const ICON_NEW = `<svg class="mine-btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
   const ICON_CAL = `<svg class="mine-btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><line x1="16" y1="2.5" x2="16" y2="6.5"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
 
-  function renderLed(val, extraClass = "") {
+  function renderLedDigits(val) {
     const clamped = Math.max(-99, Math.min(999, val));
     const str = clamped < 0
       ? "-" + String(Math.abs(clamped)).padStart(2, "0")
       : String(clamped).padStart(3, "0");
-    return `<div class="classic-led-box ${extraClass}">${str.split("").map(sevenSegDigitSvg).join("")}</div>`;
+    return str.split("").map(sevenSegDigitSvg).join("");
+  }
+
+  function renderLed(val, idAttr = "") {
+    return `<div class="classic-led-box" ${idAttr ? `id="${idAttr}"` : ""}>${renderLedDigits(val)}</div>`;
   }
 
   function updateTimer(elapsedSecs) {
@@ -205,15 +218,132 @@ window.WinMinesweeper = (() => {
     return Math.floor(Math.max(18, Math.min(54, Math.min(cw, ch))));
   }
 
+  function buildCellVisual(c, game, isClassic, isDarkSlate, cellPx, isNewReveal, isNewFlag) {
+    const tileClass = isClassic ? "mine-tile-classic" : "mine-tile-modern";
+    const numPrefix = isClassic ? "cnum-" : "mnum-";
+    let cls = tileClass;
+    let inner = "";
+    let sig = "H";
+    if (c.state === "Revealed") {
+      cls += " revealed";
+      if (isNewReveal) cls += " just-revealed";
+      if (c.triggered_mine) cls += " exploded";
+      if (c.has_mine) {
+        sig = c.triggered_mine ? "RX" : "RM";
+        inner = mineSvg(isClassic ? "#000000" : "#18181B", isClassic ? "72%" : "64%");
+      } else if (c.adjacent > 0) {
+        sig = `R${c.adjacent}`;
+        cls += ` ${numPrefix}${c.adjacent}`;
+        inner = String(c.adjacent);
+      } else {
+        sig = "R0";
+      }
+    } else if (c.state === "Flagged") {
+      const wrongFlag = game.status === "Lost" && !c.has_mine;
+      sig = wrongFlag ? "FX" : "F";
+      cls += " flagged";
+      if (isNewFlag) cls += " just-flagged";
+      inner = (isClassic ? classicFlagSvg() : modernFlagSvg()) +
+        (wrongFlag ? `<span style="position:absolute;color:#EF4444;font-size:${Math.round(cellPx * 0.72)}px;line-height:1;font-weight:900">✕</span>` : "");
+    } else if (c.state === "Questioned") {
+      sig = "Q";
+      inner = `<span style="color:${isDarkSlate ? "#FFF" : "#0F2647"}">?</span>`;
+    }
+    return { sig, cls, inner };
+  }
+
   function render(container, state, send) {
+    latestState = state;
+    latestSend = send;
     const game = state.minesweeper;
     const theme = state.settings.minesweeper_theme;
     const isClassic = theme === "ClassicGray";
     const isDarkSlate = theme === "DarkSlate";
 
     const diffKey = typeof game.difficulty === "string" ? game.difficulty : "Custom";
-    const cellPx = computeCellSize(game, window.innerWidth - 224, window.innerHeight - 40, isClassic);
+    const sidebarW = document.body.classList.contains("game-compact-mode") ? 0 : 224;
+    const cellPx = computeCellSize(game, window.innerWidth - sidebarW, window.innerHeight - 40, isClassic);
     const fontPx = Math.round(cellPx * (isClassic ? 0.64 : 0.58));
+
+    const boardSig = `${game.width}x${game.height}_${game.mine_count}_${theme}`;
+    const sameBoard = boardSig === prevBoardSig && game.status !== "Ready";
+    const sameSig = boardSig === prevBoardSig;
+    const nextRevealedSet = new Set();
+    const nextFlaggedSet = new Set();
+
+    const endState = game.status === "Won" || game.status === "Lost" ? game.status : "Active";
+    const shellKey = `${game.width}x${game.height}_${theme}_${cellPx}_${showCustom ? 1 : 0}_${showClassicMenu ? 1 : 0}_${endState}_${state.settings.minesweeper_question_marks ? 1 : 0}`;
+
+    // FAST PATH: Incremental O(changed tiles) DOM patching — zero full-grid teardown or GPU stall!
+    if (
+      container.firstElementChild &&
+      container.dataset.shellKey === shellKey &&
+      tileEls.length === game.width * game.height
+    ) {
+      const total = game.width * game.height;
+      for (let idx = 0; idx < total; idx++) {
+        const c = game.cells[idx];
+        const isRev = c.state === "Revealed";
+        const isFlg = c.state === "Flagged";
+        if (isRev) nextRevealedSet.add(idx);
+        if (isFlg) nextFlaggedSet.add(idx);
+        const vis = buildCellVisual(
+          c, game, isClassic, isDarkSlate, cellPx,
+          isRev && sameBoard && !prevRevealedSet.has(idx),
+          isFlg && !isClassic && sameSig && !prevFlaggedSet.has(idx),
+        );
+        const tile = tileEls[idx];
+        if (tile.dataset.sig !== vis.sig) {
+          tile.dataset.sig = vis.sig;
+          tile.className = vis.cls;
+          tile.innerHTML = vis.inner;
+        }
+      }
+      prevBoardSig = boardSig;
+      prevRevealedSet = nextRevealedSet;
+      prevFlaggedSet = nextFlaggedSet;
+
+      if (game.remainingMines !== lastRenderedRemaining) {
+        lastRenderedRemaining = game.remainingMines;
+        if (isClassic) {
+          const led = container.querySelector("#mine-classic-remaining");
+          if (led) led.innerHTML = renderLedDigits(game.remainingMines);
+        } else {
+          const rem = container.querySelector("#mine-modern-remaining");
+          if (rem) rem.textContent = String(game.remainingMines).padStart(2, "0");
+        }
+      }
+      if (game.status !== lastRenderedStatus) {
+        lastRenderedStatus = game.status;
+        const smiley = container.querySelector("#mine-smiley");
+        if (smiley) smiley.innerHTML = isClassic ? classicSmileySvg(game.status, false) : modernSmileySvg(game.status, false);
+      }
+      if (!isClassic) {
+        if (game.flag_mode !== lastRenderedFlagMode) {
+          lastRenderedFlagMode = game.flag_mode;
+          const fb = container.querySelector("[data-m-flag-mode]");
+          if (fb) {
+            fb.classList.toggle("active", game.flag_mode);
+            const sp = fb.querySelector("span");
+            if (sp) sp.textContent = game.flag_mode ? "Flag: ON" : "Flag";
+          }
+        }
+        if (diffKey !== lastRenderedDiffKey) {
+          lastRenderedDiffKey = diffKey;
+          container.querySelectorAll("[data-m-diff]").forEach((b) => {
+            b.classList.toggle("active", b.dataset.mDiff === diffKey);
+          });
+        }
+        if (game.is_daily !== lastRenderedDaily) {
+          lastRenderedDaily = game.is_daily;
+          container.querySelector("[data-m-daily]")?.classList.toggle("active", game.is_daily);
+        }
+      }
+      updateTimer(game.elapsed_secs);
+      return;
+    }
+
+    container.dataset.shellKey = shellKey;
 
     const toolbar = isClassic ? "" : `
       <div class="mine-toolbar">
@@ -242,44 +372,31 @@ window.WinMinesweeper = (() => {
       </div>` : ""}
     `;
 
-    // Build cells HTML (only animate newly revealed cells for buttery tile pop!)
-    const boardSig = `${game.width}x${game.height}_${game.mine_count}_${theme}`;
-    const sameBoard = boardSig === prevBoardSig && game.status !== "Ready";
-    const nextRevealedSet = new Set();
     let cellsHtml = "";
-    const tileClass = isClassic ? "mine-tile-classic" : "mine-tile-modern";
-    const numPrefix = isClassic ? "cnum-" : "mnum-";
-
     for (let y = 0; y < game.height; y++) {
       for (let x = 0; x < game.width; x++) {
         const idx = y * game.width + x;
         const c = game.cells[idx];
-        let cls = tileClass;
-        let inner = "";
-        if (c.state === "Revealed") {
-          nextRevealedSet.add(idx);
-          cls += " revealed";
-          if (sameBoard && !prevRevealedSet.has(idx)) cls += " just-revealed";
-          if (c.triggered_mine) cls += " exploded";
-          if (c.has_mine) {
-            inner = mineSvg(isClassic ? "#000000" : "#18181B", isClassic ? "72%" : "64%");
-          } else if (c.adjacent > 0) {
-            cls += ` ${numPrefix}${c.adjacent}`;
-            inner = String(c.adjacent);
-          }
-        } else if (c.state === "Flagged") {
-          cls += " flagged";
-          const wrongFlag = game.status === "Lost" && !c.has_mine;
-          inner = (isClassic ? classicFlagSvg() : modernFlagSvg()) +
-            (wrongFlag ? `<span style="position:absolute;color:#EF4444;font-size:${Math.round(cellPx * 0.72)}px;line-height:1;font-weight:900">✕</span>` : "");
-        } else if (c.state === "Questioned") {
-          inner = `<span style="color:${isDarkSlate ? "#FFF" : "#0F2647"}">?</span>`;
-        }
-        cellsHtml += `<div class="${cls}" data-mx="${x}" data-my="${y}" style="width:${cellPx}px;height:${cellPx}px;font-size:${fontPx}px">${inner}</div>`;
+        const isRev = c.state === "Revealed";
+        const isFlg = c.state === "Flagged";
+        if (isRev) nextRevealedSet.add(idx);
+        if (isFlg) nextFlaggedSet.add(idx);
+        const vis = buildCellVisual(
+          c, game, isClassic, isDarkSlate, cellPx,
+          isRev && sameBoard && !prevRevealedSet.has(idx),
+          isFlg && !isClassic && sameSig && !prevFlaggedSet.has(idx),
+        );
+        cellsHtml += `<div class="${vis.cls}" data-sig="${vis.sig}" data-mx="${x}" data-my="${y}" style="width:${cellPx}px;height:${cellPx}px;font-size:${fontPx}px">${vis.inner}</div>`;
       }
     }
     prevBoardSig = boardSig;
     prevRevealedSet = nextRevealedSet;
+    prevFlaggedSet = nextFlaggedSet;
+    lastRenderedStatus = game.status;
+    lastRenderedRemaining = game.remainingMines;
+    lastRenderedFlagMode = game.flag_mode;
+    lastRenderedDiffKey = diffKey;
+    lastRenderedDaily = game.is_daily;
 
     let bodyHtml = "";
     if (isClassic) {
@@ -306,7 +423,7 @@ window.WinMinesweeper = (() => {
           </div>
           <div class="classic-cabinet">
             <div class="classic-header">
-              ${renderLed(game.remainingMines)}
+              ${renderLed(game.remainingMines, "mine-classic-remaining")}
               <button class="classic-smiley-btn" id="mine-smiley" title="New Game">
                 ${classicSmileySvg(game.status, pressingBoard)}
               </button>
@@ -362,7 +479,7 @@ window.WinMinesweeper = (() => {
             </button>
             <div class="modern-hud-stat">
               ${mineSvg("#FFFFFF", "28px")}
-              <span>${String(game.remainingMines).padStart(2, "0")}</span>
+              <span id="mine-modern-remaining">${String(game.remainingMines).padStart(2, "0")}</span>
             </div>
             <div class="modern-hud-stat">
               ${stopwatchSvg()}
@@ -374,64 +491,68 @@ window.WinMinesweeper = (() => {
     }
 
     container.innerHTML = `<div class="mine-shell">${toolbar}${bodyHtml}</div>`;
+    const grid = container.querySelector("#mine-grid");
+    tileEls = grid ? Array.from(grid.children) : [];
 
-    // Wire classic XP menu bar ("Game" dropdown + "Modern UI" switch)
+    // Wire classic XP menu bar ("Game" dropdown + "Modern UI" switch) using live state
     container.querySelector("#classic-menu-game")?.addEventListener("click", (e) => {
       e.stopPropagation();
       showClassicMenu = !showClassicMenu;
-      render(container, state, send);
+      render(container, latestState, latestSend);
     });
     container.querySelector("#classic-menu-modern")?.addEventListener("click", () => {
       showClassicMenu = false;
       showCustom = false;
-      send({ type: "setMinesweeperTheme", theme: "ModernBlue" });
+      latestSend({ type: "setMinesweeperTheme", theme: "ModernBlue" });
     });
     container.querySelector("#classic-toggle-marks")?.addEventListener("click", () => {
       showClassicMenu = false;
-      send({ type: "setQuestionMarks", value: !state.settings.minesweeper_question_marks });
+      latestSend({ type: "setQuestionMarks", value: !latestState.settings.minesweeper_question_marks });
     });
     if (showClassicMenu) {
       container.querySelector(".classic-cabinet")?.addEventListener("mousedown", () => {
         showClassicMenu = false;
-        render(container, state, send);
+        render(container, latestState, latestSend);
       }, { once: true });
     }
 
-    // Wire toolbar & menu controls
+    // Wire toolbar & menu controls (reading live latestState / latestSend)
     container.querySelectorAll("[data-m-diff]").forEach((el) => {
       el.addEventListener("click", () => {
         showClassicMenu = false;
         showCustom = false;
-        send({ type: "mineNew", difficulty: el.dataset.mDiff });
+        latestSend({ type: "mineNew", difficulty: el.dataset.mDiff });
       });
     });
     container.querySelectorAll("[data-m-style]").forEach((el) => {
       el.addEventListener("click", () => {
         showClassicMenu = false;
         showCustom = false;
-        send({ type: "setMinesweeperTheme", theme: el.dataset.mStyle });
+        latestSend({ type: "setMinesweeperTheme", theme: el.dataset.mStyle });
       });
     });
     container.querySelector("[data-m-custom-toggle]")?.addEventListener("click", () => {
       showClassicMenu = false;
       showCustom = !showCustom;
-      render(container, state, send);
+      render(container, latestState, latestSend);
     });
     container.querySelector("[data-m-flag-mode]")?.addEventListener("click", () => {
       showClassicMenu = false;
-      send({ type: "mineToggleFlagMode" });
+      latestSend({ type: "mineToggleFlagMode" });
     });
     container.querySelectorAll("[data-m-new]").forEach((el) => {
       el.addEventListener("click", () => {
         showClassicMenu = false;
-        send({ type: "mineNew", difficulty: game.difficulty });
+        latestSend({ type: "mineNew", difficulty: latestState.minesweeper.difficulty });
       });
     });
     container.querySelector("[data-m-daily]")?.addEventListener("click", () => {
       showClassicMenu = false;
-      send({ type: "mineDaily" });
+      latestSend({ type: "mineDaily" });
     });
-    container.querySelector("#mine-smiley")?.addEventListener("click", () => send({ type: "mineNew", difficulty: game.difficulty }));
+    container.querySelector("#mine-smiley")?.addEventListener("click", () =>
+      latestSend({ type: "mineNew", difficulty: latestState.minesweeper.difficulty })
+    );
 
     if (showCustom) {
       const wIn = container.querySelector("#mc-w");
@@ -442,11 +563,11 @@ window.WinMinesweeper = (() => {
       mIn?.addEventListener("input", (e) => (customM = e.target.value));
       container.querySelector("#mc-cancel")?.addEventListener("click", () => {
         showCustom = false;
-        render(container, state, send);
+        render(container, latestState, latestSend);
       });
       container.querySelector("#mc-apply")?.addEventListener("click", () => {
         showCustom = false;
-        send({
+        latestSend({
           type: "mineNew",
           difficulty: {
             Custom: {
@@ -459,8 +580,7 @@ window.WinMinesweeper = (() => {
       });
     }
 
-    // Wire grid pointer events (delegated for 120fps snappy clicks)
-    const grid = container.querySelector("#mine-grid");
+    // Wire grid pointer events once per shell (zero per-click listener churn!)
     const smileyBtn = container.querySelector("#mine-smiley");
     if (grid) {
       grid.addEventListener("mouseover", (e) => {
@@ -471,8 +591,9 @@ window.WinMinesweeper = (() => {
         hoveredCell = null;
         if (pressingBoard) {
           pressingBoard = false;
-          if (smileyBtn) {
-            smileyBtn.innerHTML = isClassic ? classicSmileySvg(game.status, false) : modernSmileySvg(game.status, false);
+          if (smileyBtn && latestState) {
+            const st = latestState.minesweeper.status;
+            smileyBtn.innerHTML = isClassic ? classicSmileySvg(st, false) : modernSmileySvg(st, false);
           }
         }
       });
@@ -481,27 +602,34 @@ window.WinMinesweeper = (() => {
         if (!tile) return;
         if (e.button === 2) {
           e.preventDefault();
-          send({ type: "mineFlag", x: Number(tile.dataset.mx), y: Number(tile.dataset.my) });
+          latestSend({ type: "mineFlag", x: Number(tile.dataset.mx), y: Number(tile.dataset.my) });
           return;
         }
         if (e.button === 0 && !tile.classList.contains("revealed")) {
           pressingBoard = true;
-          if (smileyBtn) {
-            smileyBtn.innerHTML = isClassic ? classicSmileySvg(game.status, true) : modernSmileySvg(game.status, true);
+          if (smileyBtn && latestState) {
+            const st = latestState.minesweeper.status;
+            smileyBtn.innerHTML = isClassic ? classicSmileySvg(st, true) : modernSmileySvg(st, true);
           }
         }
       });
       grid.addEventListener("mouseup", (e) => {
         if (e.button !== 0) return;
-        pressingBoard = false;
+        if (pressingBoard) {
+          pressingBoard = false;
+          if (smileyBtn && latestState) {
+            const st = latestState.minesweeper.status;
+            smileyBtn.innerHTML = isClassic ? classicSmileySvg(st, false) : modernSmileySvg(st, false);
+          }
+        }
         const tile = e.target.closest("[data-mx]");
         if (!tile) return;
         const x = Number(tile.dataset.mx);
         const y = Number(tile.dataset.my);
-        if (game.flag_mode || e.ctrlKey) {
-          send({ type: "mineFlag", x, y });
+        if (latestState.minesweeper.flag_mode || e.ctrlKey) {
+          latestSend({ type: "mineFlag", x, y });
         } else {
-          send({ type: "mineReveal", x, y });
+          latestSend({ type: "mineReveal", x, y });
         }
       });
       grid.addEventListener("contextmenu", (e) => e.preventDefault());
