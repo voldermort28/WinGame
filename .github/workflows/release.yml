@@ -38,14 +38,21 @@ jobs:
         with:
           key: release-${{ matrix.target }}
 
-      - name: Run tests (host)
+      - name: Run checks & tests (host)
         if: matrix.arch == 'arm64'
-        run: cargo test --all-targets
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --all-targets -- -D clippy::correctness
+          cargo test --all-targets
 
       - name: Build & Package macOS bundle
         run: |
           chmod +x scripts/bundle_macos.sh
-          ./scripts/bundle_macos.sh --target ${{ matrix.target }}
+          VERSION_ARG=""
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            VERSION_ARG="--version ${GITHUB_REF_NAME#v}"
+          fi
+          ./scripts/bundle_macos.sh --target ${{ matrix.target }} $VERSION_ARG
 
       - name: Upload target artifacts
         uses: actions/upload-artifact@v4
@@ -67,6 +74,11 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Generate SHA-256 checksums
+        run: |
+          cd dist
+          shasum -a 256 *.dmg *.zip > SHA256SUMS.txt
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -75,11 +87,16 @@ jobs:
           body: |
             ## WinGame for macOS (Windows 11 Fluent Edition)
 
-            Classic Windows games built in 100% Rust (`iced` + Metal) with authentic Windows 11 Fluent UI:
-            - **Minesweeper** (Microsoft Minesweeper Modern Blue theme)
-            - **Solitaire (Klondike)** (Draw 1 / Draw 3, Auto-Complete, Victory Cascade)
-            - **Spider Solitaire** (1 / 2 / 4 Suits, dimmed non-movable cards)
-            - **FreeCell** (Classic Microsoft Deals #1–32000, Supermove, Safe Auto-Foundation)
+            Classic Windows games built with **Rust** (`tao` + `wry` native macOS `WKWebView` + `NSVisualEffectView` frosted-glass vibrancy) and authentic Windows 11 Fluent UI:
+            - **Minesweeper** (Dual theme toggle: **Modern Win11** glossy blue tiles & **Classic Win95/XP** 3D gray cabinet + LED counters)
+            - **Solitaire (Klondike)** (Draw 1 / Draw 3, classic Bicycle-style court cards, zero-blink drag & drop, Auto-Complete, 60fps Victory Cascade)
+            - **Spider Solitaire** (1 / 2 / 4 Suits, staggered stock deals, dimmed non-movable cards)
+            - **FreeCell** (Easy / Medium / Hard difficulty levels, Classic Microsoft Deals #1–32000, Supermove, Safe Auto-Foundation)
+
+            ### Downloads
+            - **Apple Silicon (M1/M2/M3/M4):** `WinGame-*-macos-arm64.dmg` (or `.zip`)
+            - **Intel Mac:** `WinGame-*-macos-x64.dmg` (or `.zip`)
+            - Checksums: `SHA256SUMS.txt`
 
             ### First Launch on macOS (Ad-hoc Signed App)
             Because the app is unsigned by an Apple Developer ID, if macOS Gatekeeper warns on first open, copy `WinGame.app` to `/Applications` and run once in Terminal:
