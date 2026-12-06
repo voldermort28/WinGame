@@ -13,13 +13,25 @@
   let stageInteractionConfig = null;
   let pendingDrop = null; // { targetPileJson, toFoundation, cards: [{ key, left, top, scale, tilt, srcLeft, srcTop }] }
   const prevCardLayout = { route: null, map: new Map(), faceDown: new Map(), faceUp: new Set(), movedCount: -1 };
-  let prevSpiderSnap = null; // { completedCount, moves, cols: Array<Array<{suit,rank,x,y,w,h}>> }
+  let prevSpiderSnap = null; // { completedCount, remainingDeals, moves, colLengths, cols }
+  let prevKlondikeSnap = null; // { stockLen, wasteLen, moves }
   const pendingSpiderFoundations = new Set();
-  let activeSpiderSweepCleanups = [];
+  const pendingDealIds = new Set();
+  let activeOverlayCleanups = [];
+  let activeDealCleanups = [];
 
-  function cancelActiveSpiderSweeps() {
-    while (activeSpiderSweepCleanups.length) {
-      const fn = activeSpiderSweepCleanups.pop();
+  function cancelActiveDeals() {
+    while (activeDealCleanups.length) {
+      const fn = activeDealCleanups.pop();
+      fn();
+    }
+    pendingDealIds.clear();
+  }
+
+  function cancelActiveCardOverlays() {
+    cancelActiveDeals();
+    while (activeOverlayCleanups.length) {
+      const fn = activeOverlayCleanups.pop();
       fn();
     }
     pendingSpiderFoundations.clear();
@@ -54,7 +66,8 @@
       prevCardLayout.faceUp.clear();
       pendingDrop = null;
       prevSpiderSnap = null;
-      cancelActiveSpiderSweeps();
+      prevKlondikeSnap = null;
+      cancelActiveCardOverlays();
       if (activeDragCleanup) activeDragCleanup();
       const cardsRoot = document.getElementById("view-cards");
       if (cardsRoot) cardsRoot.dataset.shellKey = "";
@@ -662,7 +675,9 @@
           });
         }
       } else if (sameDeal && prevCardLayout.faceUp.size > 0 && !prevCardLayout.faceUp.has(key)) {
-        newlyFlipped.push(el);
+        if (!el.dataset.dealId || !pendingDealIds.has(el.dataset.dealId)) {
+          newlyFlipped.push(el);
+        }
       }
     });
 
@@ -1061,10 +1076,150 @@
   const ICON_HINT_RAYS = `<svg viewBox="0 0 24 24"><path d="M9.5 18h5"/><path d="M10.5 21h3"/><path d="M12 6a4.5 4.5 0 0 0-2.7 8.1c.4.3.7.8.7 1.4h4c0-.6.3-1.1.7-1.4A4.5 4.5 0 0 0 12 6z"/><line x1="12" y1="2" x2="12" y2="3.5"/><line x1="5.2" y1="5.2" x2="6.4" y2="6.4"/><line x1="18.8" y1="5.2" x2="17.6" y2="6.4"/><line x1="3.5" y1="11" x2="5" y2="11"/><line x1="19" y1="11" x2="20.5" y2="11"/></svg>`;
 
   // ==========================================================================
+  // 120FPS 3D PARABOLIC CARD DEALING ANIMATION (Spider 10-Card Deal & Klondike Stock Draw/Recycle!)
+  // ==========================================================================
+  function launchCardDeal3D({
+    cards,
+    cardW,
+    cardH,
+    backStyle,
+    four,
+    staggerMs = 34,
+    flightDurMs = 285,
+    flipToFace = true,
+  }) {
+    if (!cards || !cards.length) return;
+    const layer = document.createElement("div");
+    layer.className = "spider-sweep-layer";
+    document.body.appendChild(layer);
+
+    let rafId = null;
+    let finished = false;
+    const backMarkup = WinCards.cardBackSvg(backStyle);
+
+    const items = cards.map((c, idx) => {
+      const wrap = document.createElement("div");
+      wrap.className = "deal-card-3d";
+      wrap.style.width = `${cardW}px`;
+      wrap.style.height = `${cardH}px`;
+      wrap.style.zIndex = String(100 + idx);
+      wrap.style.opacity = "0";
+
+      const inner = document.createElement("div");
+      inner.className = "deal-card-inner";
+      inner.style.transform = flipToFace ? "rotateY(180deg)" : "rotateY(0deg)";
+
+      const front = document.createElement("div");
+      front.className = "deal-face deal-face-front";
+      front.innerHTML = flipToFace ? WinCards.cardFaceSvg(c.card, four) : backMarkup;
+
+      const back = document.createElement("div");
+      back.className = "deal-face deal-face-back";
+      back.innerHTML = backMarkup;
+
+      inner.appendChild(front);
+      inner.appendChild(back);
+      wrap.appendChild(inner);
+      layer.appendChild(wrap);
+
+      const dir = c.tx >= c.x0 ? 1 : -1;
+      const arcLift = c.arcLift ?? (48 + Math.min(46, Math.abs(c.tx - c.x0) * 0.065));
+      return {
+        wrap,
+        inner,
+        dealId: c.dealId || null,
+        x0: c.x0,
+        y0: c.y0,
+        tx: c.tx,
+        ty: c.ty,
+        cx: (c.x0 + c.tx) * 0.5,
+        cy: Math.min(c.y0, c.ty) - arcLift,
+        dir,
+        idx,
+        launched: false,
+        landed: false,
+      };
+    });
+
+    const revealRealCard = (dealId) => {
+      if (!dealId) return;
+      pendingDealIds.delete(dealId);
+      const realEl = document.querySelector(`.playing-card[data-deal-id='${dealId}']`);
+      if (realEl) realEl.style.opacity = "1";
+    };
+
+    const cleanup = () => {
+      if (finished) return;
+      finished = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      items.forEach((it) => revealRealCard(it.dealId));
+      layer.remove();
+      activeDealCleanups = activeDealCleanups.filter((fn) => fn !== cleanup);
+    };
+    activeDealCleanups.push(cleanup);
+
+    let startBase = null;
+    function tick(now) {
+      if (finished) return;
+      if (startBase === null) startBase = now;
+
+      let allLanded = true;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.landed) continue;
+        const tStart = startBase + it.idx * staggerMs;
+        if (now < tStart) {
+          allLanded = false;
+          continue;
+        }
+        if (!it.launched) {
+          it.launched = true;
+          it.wrap.style.opacity = "1";
+        }
+        const u = Math.min(1, (now - tStart) / flightDurMs);
+        if (u < 1) {
+          allLanded = false;
+          const smooth = u * u * (3 - 2 * u);
+          const easeOut = 1 - (1 - u) ** 2.6;
+          const t = 0.35 * smooth + 0.65 * easeOut;
+          const inv = 1 - t;
+          const x = inv * inv * it.x0 + 2 * inv * t * it.cx + t * t * it.tx;
+          const y = inv * inv * it.y0 + 2 * inv * t * it.cy + t * t * it.ty;
+          const arc = Math.sin(Math.PI * u);
+          const scale = 1 + 0.065 * arc;
+          const tiltZ = it.dir * 7.2 * arc;
+          it.wrap.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${tiltZ.toFixed(2)}deg)`;
+
+          if (flipToFace) {
+            const fu = Math.max(0, Math.min(1, (u - 0.08) / 0.76));
+            const flipEase = fu * fu * (3 - 2 * fu);
+            const rotY = 180 * (1 - flipEase);
+            it.inner.style.transform = `rotateY(${rotY.toFixed(1)}deg)`;
+          }
+        } else {
+          it.landed = true;
+          revealRealCard(it.dealId);
+          it.wrap.remove();
+        }
+      }
+
+      if (!allLanded) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        cleanup();
+      }
+    }
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // ==========================================================================
   // 1. KLONDIKE SOLITAIRE (Exact Match to Klondike Demo!)
   // ==========================================================================
   function renderKlondike() {
     const g = state.klondike;
+    const klBefore = prevKlondikeSnap;
+    if (g.moves === 0) cancelActiveCardOverlays();
     snapshotCardsBeforeRender("klondike", g.moves);
     const four = state.settings.four_color_deck;
     const back = state.settings.card_back;
@@ -1143,14 +1298,52 @@
 
     const hint = g.hint;
     const samePile = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const stageRect = stage.getBoundingClientRect();
     let html = "";
+
+    // Detect Klondike Stock draw (Draw 1 / Draw 3) or Waste-to-Stock recycle for 3D dealing!
+    const klDrawnIndices = new Set();
+    let klDealCards = [];
+    let klRecycleAnim = false;
+    let pulseStock = false;
+    if (klBefore && !suppressNextFlip && g.moves > 0) {
+      const stockDelta = klBefore.stockLen - g.stock.length;
+      const wasteDelta = g.waste.length - klBefore.wasteLen;
+      if (stockDelta > 0 && wasteDelta > 0 && wasteDelta <= 3) {
+        cancelActiveDeals();
+        pulseStock = true;
+        const visible = g.draw_mode === "DrawThree" ? Math.min(3, g.waste.length) : 1;
+        const start = g.waste.length - visible;
+        const fanDx = Math.max(18, Math.min(27, cardW * 0.215));
+        const drawnStart = Math.max(start, g.waste.length - wasteDelta);
+        for (let idx = drawnStart; idx < g.waste.length; idx++) {
+          const s = idx - start;
+          const dealId = `kl_w_${idx}_${g.moves}`;
+          klDrawnIndices.add(idx);
+          pendingDealIds.add(dealId);
+          klDealCards.push({
+            dealId,
+            card: g.waste[idx],
+            x0: stageRect.left + colX[0],
+            y0: stageRect.top + topY,
+            tx: stageRect.left + colX[1] + s * fanDx,
+            ty: stageRect.top + topY,
+            arcLift: 46,
+          });
+        }
+      } else if (g.stock.length > klBefore.stockLen && g.waste.length === 0 && klBefore.wasteLen > 0) {
+        cancelActiveDeals();
+        pulseStock = true;
+        klRecycleAnim = true;
+      }
+    }
 
     // Stock
     const stockHint = hint && samePile(hint.from, "Stock");
     if (g.stock.length === 0) {
       html += `<div class="card-slot ${stockHint ? "hint-target" : ""}" data-stock="1" style="left:${colX[0]}px;top:${topY}px;width:${cardW}px;height:${cardH}px;cursor:pointer">${WinCards.slotMarkSvg("Recycle")}</div>`;
     } else {
-      html += `<div class="playing-card face-down stock-clickable ${stockHint ? "hint-pulse" : ""}" data-stock="1" style="left:${colX[0]}px;top:${topY}px;width:${cardW}px;height:${cardH}px;z-index:5">${WinCards.cardBackSvg(back)}</div>`;
+      html += `<div class="playing-card face-down stock-clickable ${stockHint ? "hint-pulse" : ""} ${pulseStock ? "stock-deal-pulse" : ""}" data-stock="1" style="left:${colX[0]}px;top:${topY}px;width:${cardW}px;height:${cardH}px;z-index:5">${WinCards.cardBackSvg(back)}</div>`;
     }
 
     // Waste (snugly fanned up to 3 in DrawThree — matches Klondike demo!)
@@ -1163,10 +1356,12 @@
         const isTop = idx === g.waste.length - 1;
         const sel = isTop && selectedCard && samePile(selectedCard.from, "Waste");
         const hinted = isTop && hint && samePile(hint.from, "Waste");
+        const dealId = klDrawnIndices.has(idx) ? `kl_w_${idx}_${g.moves}` : "";
         html += `<div class="playing-card ${sel ? "selected" : ""} ${hinted ? "hint-pulse" : ""}"
           data-ck="${g.waste[idx].suit}_${g.waste[idx].rank}"
+          ${dealId ? `data-deal-id="${dealId}"` : ""}
           data-pile='"Waste"' data-index="${idx}" data-movable="${isTop ? 1 : 0}"
-          style="left:${colX[1] + s * fanDx}px;top:${topY}px;width:${cardW}px;height:${cardH}px;z-index:${10 + s}">
+          style="left:${colX[1] + s * fanDx}px;top:${topY}px;width:${cardW}px;height:${cardH}px;z-index:${10 + s};${dealId ? "opacity:0" : ""}">
           ${WinCards.cardFaceSvg(g.waste[idx], four)}
         </div>`;
       }
@@ -1220,6 +1415,37 @@
 
     stage.innerHTML = html;
     runFlipFlight(stage, "klondike", g.moves);
+    if (klDealCards.length) {
+      launchCardDeal3D({
+        cards: klDealCards,
+        cardW,
+        cardH,
+        backStyle: back,
+        four,
+        staggerMs: 48,
+        flightDurMs: 245,
+        flipToFace: true,
+      });
+    } else if (klRecycleAnim) {
+      const recycleCards = [0, 1, 2].map((i) => ({
+        x0: stageRect.left + colX[1] + i * 10,
+        y0: stageRect.top + topY,
+        tx: stageRect.left + colX[0],
+        ty: stageRect.top + topY,
+        arcLift: 38,
+      }));
+      launchCardDeal3D({
+        cards: recycleCards,
+        cardW,
+        cardH,
+        backStyle: back,
+        four,
+        staggerMs: 28,
+        flightDurMs: 215,
+        flipToFace: false,
+      });
+    }
+    prevKlondikeSnap = { stockLen: g.stock.length, wasteLen: g.waste.length, moves: g.moves };
 
     function canKlondikeDrop(from, idx, to) {
       if (samePile(from, to) || g.won) return false;
@@ -1299,6 +1525,7 @@
     cols.forEach((col) => col.sort((a, b) => a.index - b.index));
     return {
       completedCount: g.completed.length,
+      remainingDeals: g.remainingDeals,
       moves: g.moves,
       colLengths: g.tableau.map((c) => c.length),
       cols,
@@ -1385,9 +1612,9 @@
       const realKing = document.querySelector(`.playing-card[data-sp-found='${slotIdx}']`);
       if (realKing) realKing.style.opacity = "1";
       layer.remove();
-      activeSpiderSweepCleanups = activeSpiderSweepCleanups.filter((fn) => fn !== cleanup);
+      activeDealCleanups = activeDealCleanups.filter((fn) => fn !== cleanup);
     };
-    activeSpiderSweepCleanups.push(cleanup);
+    activeDealCleanups.push(cleanup);
 
     // Phase 1: Golden shimmer wave zips rapidly up A -> K (0..110ms)
     items.forEach((it) => {
@@ -1479,7 +1706,7 @@
     const dropBefore = pendingDrop;
     const spiderBefore = prevSpiderSnap;
     if (g.moves === 0 || (spiderBefore && g.completed.length < spiderBefore.completedCount)) {
-      cancelActiveSpiderSweeps();
+      cancelActiveCardOverlays();
     }
     snapshotCardsBeforeRender("spider", g.moves);
     const four = state.settings.four_color_deck;
@@ -1582,8 +1809,21 @@
     const stageRect = stage.getBoundingClientRect();
     let html = "";
 
+    // Detect Spider Stock Deal (10 cards dealt across columns 0..9!)
+    const didSpiderDeal = !!(
+      spiderBefore &&
+      !suppressNextFlip &&
+      g.moves > 0 &&
+      g.remainingDeals < spiderBefore.remainingDeals
+    );
+    if (didSpiderDeal) cancelActiveDeals();
+    const stockStep = Math.max(11, Math.min(16, cardW * 0.165));
+    const dealOriginX = stageRect.left + colX[0] + Math.max(0, (spiderBefore?.remainingDeals || 1) - 1) * stockStep;
+    const dealOriginY = stageRect.top + topY;
+
     // Detect newly completed Spider K->A runs BEFORE rendering foundations so real K waits for flying K!
     const sweepsToLaunch = [];
+    const sweptColToSweep = new Map();
     if (
       spiderBefore &&
       !suppressNextFlip &&
@@ -1639,7 +1879,8 @@
         }
 
         pendingSpiderFoundations.add(slotIdx);
-        sweepsToLaunch.push({
+        const dealDelay = didSpiderDeal ? srcCol * 34 + 305 : 0;
+        const sweepObj = {
           slotIdx,
           suit,
           cards13,
@@ -1648,8 +1889,10 @@
           cardW,
           cardH,
           four,
-          delayOffsetMs: (slotIdx - spiderBefore.completedCount) * 140,
-        });
+          delayOffsetMs: dealDelay + (slotIdx - spiderBefore.completedCount) * 140,
+        };
+        sweepsToLaunch.push(sweepObj);
+        sweptColToSweep.set(srcCol, sweepObj);
       }
     }
 
@@ -1657,10 +1900,10 @@
     if (g.remainingDeals === 0) {
       html += `<div class="card-slot" style="left:${colX[0]}px;top:${topY}px;width:${cardW}px;height:${cardH}px"></div>`;
     } else {
-      const step = Math.max(11, Math.min(16, cardW * 0.165));
       for (let i = 0; i < g.remainingDeals; i++) {
-        html += `<div class="playing-card face-down stock-clickable" data-stock="1"
-          style="left:${colX[0] + i * step}px;top:${topY}px;width:${cardW}px;height:${cardH}px;z-index:${4 + i}">
+        const isTopStock = i === g.remainingDeals - 1;
+        html += `<div class="playing-card face-down stock-clickable ${didSpiderDeal && isTopStock ? "stock-deal-pulse" : ""}" data-stock="1"
+          style="left:${colX[0] + i * stockStep}px;top:${topY}px;width:${cardW}px;height:${cardH}px;z-index:${4 + i}">
           ${WinCards.cardBackSvg(back)}
         </div>`;
       }
@@ -1677,6 +1920,7 @@
     }
 
     // 10 Tableau Columns (independent per-column compression — even 30+ card columns never hit dock!)
+    const spiderDealCards = [];
     for (let c = 0; c < 10; c++) {
       const col = g.tableau[c];
       const { upDy, downDy } = colSteps[c];
@@ -1693,18 +1937,59 @@
         const sel = selectedCard && selectedCard.from === c && r >= selectedCard.cardIndex;
         const isHintSrc = hint && hint.from_col === c && r >= hint.card_index;
         const isHintTop = isHintDst && isLast;
+        const isNewlyDealt = didSpiderDeal && isLast && !sweptColToSweep.has(c);
+        const dealId = isNewlyDealt ? `sp_d_${c}_${g.moves}` : "";
+        if (isNewlyDealt) {
+          pendingDealIds.add(dealId);
+          spiderDealCards.push({
+            dealId,
+            card,
+            x0: dealOriginX,
+            y0: dealOriginY,
+            tx: stageRect.left + colX[c],
+            ty: stageRect.top + y,
+            arcLift: 46 + c * 4,
+          });
+        }
         html += `<div class="playing-card ${card.face_up ? "" : "face-down"} ${dimmed ? "dimmed" : ""} ${sel ? "selected" : ""} ${isHintSrc || isHintTop ? "hint-pulse" : ""}"
           ${card.face_up ? `data-ck="${card.suit}_${card.rank}"` : `data-fd='${pileJson}:${r}'`}
+          ${dealId ? `data-deal-id="${dealId}"` : ""}
           data-pile='${pileJson}' ${isLast ? `data-drop-pile='${pileJson}'` : ""} data-index="${r}" data-movable="${movable ? 1 : 0}"
-          style="left:${colX[c]}px;top:${y.toFixed(1)}px;width:${cardW}px;height:${cardH}px;z-index:${20 + r}">
+          style="left:${colX[c]}px;top:${y.toFixed(1)}px;width:${cardW}px;height:${cardH}px;z-index:${20 + r};${dealId ? "opacity:0" : ""}">
           ${card.face_up ? WinCards.cardFaceSvg(card, four) : WinCards.cardBackSvg(back)}
         </div>`;
         y += card.face_up ? upDy : downDy;
+      }
+      // If dealing into column c immediately completed K->A, still deal the Ace cleanly before its sweep!
+      if (didSpiderDeal && sweptColToSweep.has(c)) {
+        const sw = sweptColToSweep.get(c);
+        const aceCard = sw.cards13[12];
+        spiderDealCards.push({
+          dealId: null,
+          card: { suit: sw.suit, rank: 1 },
+          x0: dealOriginX,
+          y0: dealOriginY,
+          tx: aceCard.x,
+          ty: aceCard.y,
+          arcLift: 46 + c * 4,
+        });
       }
     }
 
     stage.innerHTML = html;
     runFlipFlight(stage, "spider", g.moves);
+    if (spiderDealCards.length) {
+      launchCardDeal3D({
+        cards: spiderDealCards,
+        cardW,
+        cardH,
+        backStyle: back,
+        four,
+        staggerMs: 34,
+        flightDurMs: 290,
+        flipToFace: true,
+      });
+    }
     sweepsToLaunch.forEach((info) => launchSpiderRunSweep(info));
     prevSpiderSnap = snapshotSpiderTableau(stage, g);
 
@@ -2211,7 +2496,36 @@
     else if (action.type === "setAccent") state.settings.accent = action.accent;
     else if (action.type === "setTableFelt") state.settings.table_felt = action.felt;
     else if (action.type === "setCardBack") state.settings.card_back = action.back;
-    else if (action.type === "klondikeMove") {
+    else if (action.type === "klondikeDraw") {
+      const k = state.klondike;
+      if (k.stock.length > 0) {
+        const cnt = k.draw_mode === "DrawThree" ? Math.min(3, k.stock.length) : 1;
+        for (let i = 0; i < cnt; i++) {
+          const c = k.stock.pop();
+          c.face_up = true;
+          k.waste.push(c);
+        }
+        k.moves += 1;
+      } else if (k.waste.length > 0) {
+        while (k.waste.length) {
+          const c = k.waste.pop();
+          c.face_up = false;
+          k.stock.push(c);
+        }
+        k.moves += 1;
+      }
+    } else if (action.type === "spiderDeal") {
+      const sp = state.spider;
+      if (sp.remainingDeals > 0) {
+        sp.remainingDeals -= 1;
+        const ranks = [9, 6, 11, 4, 12, 3, 7, 10, 5, 2];
+        for (let c = 0; c < 10; c++) {
+          sp.tableau[c].push({ suit: c % 2 === 0 ? "Spades" : "Hearts", rank: ranks[c], face_up: true });
+          sp.movableStarts[c] = sp.tableau[c].length - 1;
+        }
+        sp.moves += 1;
+      }
+    } else if (action.type === "klondikeMove") {
       const k = state.klondike;
       let moved = [];
       if (action.from === "Waste" && k.waste.length) moved = [k.waste.pop()];
@@ -2296,7 +2610,12 @@
       },
       klondike: {
         draw_mode: "DrawThree", is_daily: false, score: 640, moves: 38, elapsed_secs: 135, won: false, canUndo: true, canAutoComplete: true,
-        stock: [{ suit: "Spades", rank: 2, face_up: false }],
+        stock: [
+          { suit: "Spades", rank: 2, face_up: false },
+          { suit: "Hearts", rank: 8, face_up: false },
+          { suit: "Diamonds", rank: 6, face_up: false },
+          { suit: "Clubs", rank: 3, face_up: false },
+        ],
         waste: [
           { suit: "Clubs", rank: 4, face_up: true },
           { suit: "Spades", rank: 9, face_up: true },
