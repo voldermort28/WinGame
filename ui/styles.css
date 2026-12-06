@@ -2325,16 +2325,18 @@
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
     box-shadow:
-      0 14px 28px rgba(0, 0, 0, 0.36),
-      0 4px 10px rgba(0, 0, 0, 0.22),
-      0 0 0 1px rgba(255, 255, 255, 0.38);
+      0 8px 18px rgba(0, 0, 0, 0.30),
+      0 0 0 1px rgba(15, 23, 42, 0.14);
   }
 
-  .deal-face svg {
+  .deal-face svg,
+  .deal-face img {
     display: block;
     width: 100%;
     height: 100%;
     pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
   }
 
   .deal-face-back {
@@ -2420,11 +2422,14 @@
     pointer-events: none;
   }
 
-  .playing-card svg {
+  .playing-card svg,
+  .playing-card img.card-back-img {
     display: block;
     width: 100%;
     height: 100%;
     pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
   }
 
   /* Floating GPU-Composited Drag Stack (Zero-lag outer translate + smooth inner lift & tilt!) */

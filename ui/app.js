@@ -1076,7 +1076,33 @@
   const ICON_HINT_RAYS = `<svg viewBox="0 0 24 24"><path d="M9.5 18h5"/><path d="M10.5 21h3"/><path d="M12 6a4.5 4.5 0 0 0-2.7 8.1c.4.3.7.8.7 1.4h4c0-.6.3-1.1.7-1.4A4.5 4.5 0 0 0 12 6z"/><line x1="12" y1="2" x2="12" y2="3.5"/><line x1="5.2" y1="5.2" x2="6.4" y2="6.4"/><line x1="18.8" y1="5.2" x2="17.6" y2="6.4"/><line x1="3.5" y1="11" x2="5" y2="11"/><line x1="19" y1="11" x2="20.5" y2="11"/></svg>`;
 
   // ==========================================================================
-  // 120FPS 3D PARABOLIC CARD DEALING ANIMATION (Spider 10-Card Deal & Klondike Stock Draw/Recycle!)
+  // 120FPS GPU COREANIMATION WAAPI PARABOLIC ARC BUILDER (ZERO JS FRAMES DURING FLIGHT!)
+  // ==========================================================================
+  function buildArcKeyframes({ x0, y0, cx, cy, tx, ty, peakScale, peakTiltDeg, steps = 14, withOpacity = false }) {
+    const frames = [];
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps;
+      const smooth = u * u * (3 - 2 * u);
+      const easeOut = 1 - (1 - u) ** 2.6;
+      const t = 0.35 * smooth + 0.65 * easeOut;
+      const inv = 1 - t;
+      const x = inv * inv * x0 + 2 * inv * t * cx + t * t * tx;
+      const y = inv * inv * y0 + 2 * inv * t * cy + t * t * ty;
+      const arc = Math.sin(Math.PI * u);
+      const scale = 1 + peakScale * arc;
+      const rot = peakTiltDeg * arc;
+      const kf = {
+        offset: u,
+        transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`,
+      };
+      if (withOpacity) kf.opacity = 1;
+      frames.push(kf);
+    }
+    return frames;
+  }
+
+  // ==========================================================================
+  // 120FPS GPU 3D PARABOLIC CARD DEALING ANIMATION (Spider 10-Card Deal & Klondike Stock Draw/Recycle!)
   // ==========================================================================
   function launchCardDeal3D({
     cards,
@@ -1093,8 +1119,10 @@
     layer.className = "spider-sweep-layer";
     document.body.appendChild(layer);
 
-    let rafId = null;
     let finished = false;
+    let startRaf = null;
+    let safetyTimer = null;
+    const runningAnims = [];
     const backMarkup = WinCards.cardBackSvg(backStyle);
 
     const items = cards.map((c, idx) => {
@@ -1104,6 +1132,7 @@
       wrap.style.height = `${cardH}px`;
       wrap.style.zIndex = String(100 + idx);
       wrap.style.opacity = "0";
+      wrap.style.transform = `translate3d(${c.x0.toFixed(1)}px, ${c.y0.toFixed(1)}px, 0)`;
 
       const inner = document.createElement("div");
       inner.className = "deal-card-inner";
@@ -1111,7 +1140,16 @@
 
       const front = document.createElement("div");
       front.className = "deal-face deal-face-front";
-      front.innerHTML = flipToFace ? WinCards.cardFaceSvg(c.card, four) : backMarkup;
+      if (flipToFace) {
+        const realCard = c.dealId ? document.querySelector(`.playing-card[data-deal-id='${c.dealId}']`) : null;
+        if (realCard && realCard.firstElementChild) {
+          front.appendChild(realCard.firstElementChild.cloneNode(true));
+        } else {
+          front.innerHTML = WinCards.cardFaceSvg(c.card, four);
+        }
+      } else {
+        front.innerHTML = backMarkup;
+      }
 
       const back = document.createElement("div");
       back.className = "deal-face deal-face-back";
@@ -1124,21 +1162,19 @@
 
       const dir = c.tx >= c.x0 ? 1 : -1;
       const arcLift = c.arcLift ?? (48 + Math.min(46, Math.abs(c.tx - c.x0) * 0.065));
-      return {
-        wrap,
-        inner,
-        dealId: c.dealId || null,
+      const arcFrames = buildArcKeyframes({
         x0: c.x0,
         y0: c.y0,
-        tx: c.tx,
-        ty: c.ty,
         cx: (c.x0 + c.tx) * 0.5,
         cy: Math.min(c.y0, c.ty) - arcLift,
-        dir,
-        idx,
-        launched: false,
-        landed: false,
-      };
+        tx: c.tx,
+        ty: c.ty,
+        peakScale: 0.065,
+        peakTiltDeg: dir * 7.2,
+        steps: 14,
+        withOpacity: true,
+      });
+      return { wrap, inner, dealId: c.dealId || null, idx, arcFrames };
     });
 
     const revealRealCard = (dealId) => {
@@ -1151,66 +1187,52 @@
     const cleanup = () => {
       if (finished) return;
       finished = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (startRaf) cancelAnimationFrame(startRaf);
+      if (safetyTimer) clearTimeout(safetyTimer);
+      runningAnims.forEach((a) => { try { a.cancel(); } catch (_) {} });
       items.forEach((it) => revealRealCard(it.dealId));
       layer.remove();
       activeDealCleanups = activeDealCleanups.filter((fn) => fn !== cleanup);
     };
     activeDealCleanups.push(cleanup);
 
-    let startBase = null;
-    function tick(now) {
+    // Launch all hardware CoreAnimation GPU timelines on Frame 1 (after stage DOM paint commits cleanly!)
+    startRaf = requestAnimationFrame(() => {
+      startRaf = null;
       if (finished) return;
-      if (startBase === null) startBase = now;
-
-      let allLanded = true;
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i];
-        if (it.landed) continue;
-        const tStart = startBase + it.idx * staggerMs;
-        if (now < tStart) {
-          allLanded = false;
-          continue;
+      let remaining = items.length;
+      const flipDur = Math.round(flightDurMs * 0.78);
+      items.forEach((it) => {
+        const delay = it.idx * staggerMs;
+        const arcAnim = it.wrap.animate(it.arcFrames, {
+          duration: flightDurMs,
+          delay,
+          easing: "linear",
+          fill: "forwards",
+        });
+        runningAnims.push(arcAnim);
+        if (flipToFace) {
+          const flipAnim = it.inner.animate(
+            [{ transform: "rotateY(180deg)" }, { transform: "rotateY(0deg)" }],
+            {
+              duration: flipDur,
+              delay: delay + 20,
+              easing: "cubic-bezier(0.24, 0.88, 0.32, 1)",
+              fill: "forwards",
+            }
+          );
+          runningAnims.push(flipAnim);
         }
-        if (!it.launched) {
-          it.launched = true;
-          it.wrap.style.opacity = "1";
-        }
-        const u = Math.min(1, (now - tStart) / flightDurMs);
-        if (u < 1) {
-          allLanded = false;
-          const smooth = u * u * (3 - 2 * u);
-          const easeOut = 1 - (1 - u) ** 2.6;
-          const t = 0.35 * smooth + 0.65 * easeOut;
-          const inv = 1 - t;
-          const x = inv * inv * it.x0 + 2 * inv * t * it.cx + t * t * it.tx;
-          const y = inv * inv * it.y0 + 2 * inv * t * it.cy + t * t * it.ty;
-          const arc = Math.sin(Math.PI * u);
-          const scale = 1 + 0.065 * arc;
-          const tiltZ = it.dir * 7.2 * arc;
-          it.wrap.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${tiltZ.toFixed(2)}deg)`;
-
-          if (flipToFace) {
-            const fu = Math.max(0, Math.min(1, (u - 0.08) / 0.76));
-            const flipEase = fu * fu * (3 - 2 * fu);
-            const rotY = 180 * (1 - flipEase);
-            it.inner.style.transform = `rotateY(${rotY.toFixed(1)}deg)`;
-          }
-        } else {
-          it.landed = true;
+        arcAnim.onfinish = () => {
+          if (finished) return;
           revealRealCard(it.dealId);
           it.wrap.remove();
-        }
-      }
-
-      if (!allLanded) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        cleanup();
-      }
-    }
-
-    rafId = requestAnimationFrame(tick);
+          remaining -= 1;
+          if (remaining <= 0) cleanup();
+        };
+      });
+      safetyTimer = setTimeout(cleanup, (items.length - 1) * staggerMs + flightDurMs + 240);
+    });
   }
 
   // ==========================================================================
@@ -1572,10 +1594,14 @@
     layer.className = "spider-sweep-layer";
     document.body.appendChild(layer);
 
-    let rafId = null;
+    let startRaf = null;
     let cleanupTimer = null;
     let finished = false;
-    const shimmerTimers = [];
+    const timers = [];
+    const runningAnims = [];
+
+    const staggerMs = 40;
+    const flightDurMs = 370;
 
     // Build all 13 cards in K (0) -> A (12) stack order
     const items = cards13.map((c, idx) => {
@@ -1589,113 +1615,91 @@
       layer.appendChild(el);
       const launchIdx = 12 - idx; // A (idx 12) launches FIRST (0), K (idx 0) launches LAST (12)!
       const dir = targetX >= c.x ? 1 : -1;
-      return {
-        el,
+      const arcFrames = buildArcKeyframes({
         x0: c.x,
         y0: c.y,
         cx: (c.x + targetX) * 0.5 - dir * 64,
         cy: Math.min(c.y, targetY) - 88,
-        dir,
-        launchIdx,
-        launched: false,
-        landed: false,
-      };
+        tx: targetX,
+        ty: targetY,
+        peakScale: 0.085,
+        peakTiltDeg: dir * 9.5,
+        steps: 15,
+        withOpacity: false,
+      });
+      return { el, launchIdx, arcFrames };
     });
 
     const cleanup = () => {
       if (finished) return;
       finished = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (startRaf) cancelAnimationFrame(startRaf);
       if (cleanupTimer) clearTimeout(cleanupTimer);
-      shimmerTimers.forEach(clearTimeout);
+      timers.forEach(clearTimeout);
+      runningAnims.forEach((a) => { try { a.cancel(); } catch (_) {} });
       pendingSpiderFoundations.delete(slotIdx);
       const realKing = document.querySelector(`.playing-card[data-sp-found='${slotIdx}']`);
       if (realKing) realKing.style.opacity = "1";
       layer.remove();
-      activeDealCleanups = activeDealCleanups.filter((fn) => fn !== cleanup);
+      activeOverlayCleanups = activeOverlayCleanups.filter((fn) => fn !== cleanup);
     };
-    activeDealCleanups.push(cleanup);
+    activeOverlayCleanups.push(cleanup);
 
-    // Phase 1: Golden shimmer wave zips rapidly up A -> K (0..110ms)
-    items.forEach((it) => {
-      const t = setTimeout(() => {
-        if (!finished) it.el.classList.add("shimmer-flash");
-      }, delayOffsetMs + it.launchIdx * 9);
-      shimmerTimers.push(t);
-    });
-
-    // Phase 2: Sequential 120fps parabolic Bézier arc flight A -> 2 -> ... -> K!
-    // Always anchor flightStartBase on the first rAF `now` so WebKit/WKWebView clock never desyncs!
-    let flightStartBase = null;
-    const staggerMs = 42;
-    const flightDurMs = 380;
     let kingBurstTriggered = false;
-
-    function tick(now) {
-      if (finished) return;
-      if (flightStartBase === null) {
-        flightStartBase = now + delayOffsetMs + 135;
+    const triggerKingBurst = () => {
+      if (finished || kingBurstTriggered) return;
+      kingBurstTriggered = true;
+      items.forEach((it) => it.el.remove());
+      pendingSpiderFoundations.delete(slotIdx);
+      const realKing = document.querySelector(`.playing-card[data-sp-found='${slotIdx}']`);
+      if (realKing) {
+        realKing.style.opacity = "1";
+        realKing.classList.add("spider-king-burst");
+        setTimeout(() => realKing.classList.remove("spider-king-burst"), 600);
       }
-      let allLanded = true;
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i];
-        const startMs = flightStartBase + it.launchIdx * staggerMs;
-        if (now < startMs) {
-          allLanded = false;
-          continue;
-        }
-        const u = Math.min(1, (now - startMs) / flightDurMs);
-        if (!it.launched) {
-          it.launched = true;
+      spawnGoldenSparkles(layer, targetX, targetY, cardW, cardH);
+      cleanupTimer = setTimeout(cleanup, 660);
+    };
+
+    // Launch GPU WAAPI timelines on Frame 1 after DOM commit
+    startRaf = requestAnimationFrame(() => {
+      startRaf = null;
+      if (finished) return;
+      items.forEach((it) => {
+        // Phase 1: Golden shimmer wave A -> K
+        timers.push(setTimeout(() => {
+          if (!finished) it.el.classList.add("shimmer-flash");
+        }, delayOffsetMs + it.launchIdx * 9));
+
+        const launchDelay = delayOffsetMs + 135 + it.launchIdx * staggerMs;
+        // Elevate z-index right as card lifts off so later cards arc cleanly over earlier ones
+        timers.push(setTimeout(() => {
+          if (finished) return;
           it.el.classList.remove("shimmer-flash");
           it.el.style.zIndex = String(100 + it.launchIdx);
-        }
-        if (u < 1) {
-          allLanded = false;
-          // Smooth accelerated takeoff + velvety magnetic settle
-          const smooth = u * u * (3 - 2 * u);
-          const easeOut = 1 - (1 - u) ** 3;
-          const t = 0.42 * smooth + 0.58 * easeOut;
-          const inv = 1 - t;
-          const x = inv * inv * it.x0 + 2 * inv * t * it.cx + t * t * targetX;
-          const y = inv * inv * it.y0 + 2 * inv * t * it.cy + t * t * targetY;
-          const arc = Math.sin(Math.PI * u);
-          const scale = 1 + 0.085 * arc;
-          const rot = it.dir * 9.5 * arc;
-          it.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
-        } else if (!it.landed) {
-          it.landed = true;
-          it.el.style.transform = `translate3d(${targetX.toFixed(1)}px, ${targetY.toFixed(1)}px, 0) scale(1) rotate(0deg)`;
-          // Hide earlier covered cards right after the next card lands on top
-          if (it.launchIdx > 0) {
-            const prevCard = items.find((p) => p.launchIdx === it.launchIdx - 1);
-            if (prevCard && prevCard.landed) prevCard.el.style.display = "none";
+        }, Math.max(0, launchDelay - 8)));
+
+        // Phase 2: Pure GPU CoreAnimation parabolic Bézier arc
+        const anim = it.el.animate(it.arcFrames, {
+          duration: flightDurMs,
+          delay: launchDelay,
+          easing: "linear",
+          fill: "forwards",
+        });
+        runningAnims.push(anim);
+        anim.onfinish = () => {
+          if (finished) return;
+          if (it.launchIdx === 12) {
+            triggerKingBurst();
+          } else if (it.launchIdx > 0) {
+            const prev = items.find((p) => p.launchIdx === it.launchIdx - 1);
+            if (prev) prev.el.style.display = "none";
           }
-        }
-      }
-
-      if (!allLanded) {
-        rafId = requestAnimationFrame(tick);
-        return;
-      }
-
-      // Phase 3: King (K) just landed! Reveal real K + Golden Glow Bounce + 16 Golden Sparkles!
-      if (!kingBurstTriggered) {
-        kingBurstTriggered = true;
-        items.forEach((it) => it.el.remove());
-        pendingSpiderFoundations.delete(slotIdx);
-        const realKing = document.querySelector(`.playing-card[data-sp-found='${slotIdx}']`);
-        if (realKing) {
-          realKing.style.opacity = "1";
-          realKing.classList.add("spider-king-burst");
-          setTimeout(() => realKing.classList.remove("spider-king-burst"), 600);
-        }
-        spawnGoldenSparkles(layer, targetX, targetY, cardW, cardH);
-        cleanupTimer = setTimeout(cleanup, 660);
-      }
-    }
-
-    rafId = requestAnimationFrame(tick);
+        };
+      });
+      // Safety net in case window was backgrounded
+      timers.push(setTimeout(triggerKingBurst, delayOffsetMs + 135 + 12 * staggerMs + flightDurMs + 180));
+    });
   }
 
   // ==========================================================================

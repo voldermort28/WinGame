@@ -225,14 +225,35 @@ window.WinCards = (() => {
           <polygon points="80,66 80,158 118,112" fill="#0C4DA8" fill-opacity="0.45"/>
           <polygon points="80,62 122,112 80,162 38,112" fill="none" stroke="#B6E4FF" stroke-width="1.8"/>`;
       }
-      tpl = `<svg viewBox="0 0 160 224" xmlns="http://www.w3.org/2000/svg"><rect width="160" height="224" fill="#FFFFFF"/>${inner}</svg>`;
-      backTemplateCache.set(style, tpl);
+      tpl = `<svg viewBox="0 0 160 224" width="320" height="448" xmlns="http://www.w3.org/2000/svg"><rect width="160" height="224" fill="#FFFFFF"/>${inner}</svg>`
+        .replaceAll("__BG1__", `bg1_${style}`)
+        .replaceAll("__BG2__", `bg2_${style}`)
+        .replaceAll("__BCLIP__", `bc_${style}`);
+      const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tpl)}`;
+      backTemplateCache.set(style, svgUri);
+
+      // Warm a crisp 2x Retina PNG bitmap ONCE per card-back style so WebKit CoreAnimation
+      // blits a single shared GPU texture for all 50+ face-down & 3D dealing cards at 120fps!
+      if (typeof Image !== "undefined" && typeof document !== "undefined") {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const c = document.createElement("canvas");
+            c.width = 320;
+            c.height = 448;
+            const cx = c.getContext("2d");
+            if (cx) {
+              cx.drawImage(img, 0, 0, 320, 448);
+              backTemplateCache.set(style, c.toDataURL("image/png"));
+            }
+          } catch (_) {
+            // Keep fast SVG data-URI fallback
+          }
+        };
+        img.src = svgUri;
+      }
     }
-    const id = ++uidCounter;
-    return tpl
-      .replaceAll("__BG1__", `bg1_${id}`)
-      .replaceAll("__BG2__", `bg2_${id}`)
-      .replaceAll("__BCLIP__", `bc_${id}`);
+    return `<img class="card-back-img" src="${backTemplateCache.get(style)}" draggable="false" alt="" />`;
   }
 
   // ---- 60fps Classic Windows Solitaire Bouncing Card Victory Cascade ----
@@ -344,6 +365,11 @@ window.WinCards = (() => {
     }
 
     cascadeRaf = requestAnimationFrame(step);
+  }
+
+  // Pre-warm default blue diamond card back into a 2x Retina GPU PNG texture right on boot
+  if (typeof window !== "undefined") {
+    cardBackSvg("ClassicDiamond");
   }
 
   return {
