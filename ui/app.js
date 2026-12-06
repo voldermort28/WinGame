@@ -1366,8 +1366,8 @@
         el,
         x0: c.x,
         y0: c.y,
-        cx: (c.x + targetX) * 0.5 - dir * 56,
-        cy: Math.min(c.y, targetY) - 74,
+        cx: (c.x + targetX) * 0.5 - dir * 64,
+        cy: Math.min(c.y, targetY) - 88,
         dir,
         launchIdx,
         launched: false,
@@ -1398,13 +1398,17 @@
     });
 
     // Phase 2: Sequential 120fps parabolic Bézier arc flight A -> 2 -> ... -> K!
-    const flightStartBase = performance.now() + delayOffsetMs + 115;
-    const staggerMs = 36;
-    const flightDurMs = 340;
+    // Always anchor flightStartBase on the first rAF `now` so WebKit/WKWebView clock never desyncs!
+    let flightStartBase = null;
+    const staggerMs = 42;
+    const flightDurMs = 380;
     let kingBurstTriggered = false;
 
     function tick(now) {
       if (finished) return;
+      if (flightStartBase === null) {
+        flightStartBase = now + delayOffsetMs + 135;
+      }
       let allLanded = true;
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
